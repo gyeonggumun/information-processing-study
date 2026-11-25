@@ -10,7 +10,7 @@ const written = [...current, ...previous];
 const similar = similarExamTheory.map(([key, , , prompt, answerText]) => ({ id: `similar-${key}`, prompt, answerText }));
 const bank = [...written, ...similar];
 const byId = new Map(bank.map(q => [q.id, q]));
-assert.equal(bank.length, 774);
+assert.equal(bank.length, 798);
 assert.equal(byId.size, bank.length);
 for (const q of bank) {
   assert(q.prompt.trim() && q.answerText.trim(), q.id);
@@ -21,7 +21,7 @@ for (const q of written) {
   assert(q.acceptedAnswers.every(a => typeof a === 'string' && a.trim()), q.id);
   assert(!q.explanation.includes('모든 결정자가 후보키여야 한다는 더 강한 조건은 BCNF'), `${q.id}: 잘못된 BCNF 구별 설명`);
 }
-console.log('1차 PASS: 일반 필답형 724·유사 이론 50문항의 ID·지문·답안·오타·허용 답안 검증');
+console.log('1차 PASS: 일반 필답형 748·유사 이론 50문항의 ID·지문·답안·오타·허용 답안 검증');
 
 const ipPattern = /\b(?:\d{1,3}\.){3}\d{1,3}\b/gu;
 const ipNumber = value => value.split('.').reduce((n, part) => (n << 8n) | BigInt(part), 0n);
