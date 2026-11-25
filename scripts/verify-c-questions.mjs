@@ -12,7 +12,7 @@ assert(compiler, '사용법: node scripts/verify-c-questions.mjs <zig 실행 파
 for (const level of archive ? [] : ['하', '중', '상']) {
   assert.equal(cCodeQuestions.filter((q) => q.difficulty === level).length, { 하: 65, 중: 75, 상: 70 }[level]);
 }
-assert.equal(cCodeQuestions.length, archive ? 55 : 210);
+assert.equal(cCodeQuestions.length, archive ? 58 : 210);
 assert.equal(new Set(cCodeQuestions.map((q) => q.id)).size, cCodeQuestions.length);
 assert.equal(new Set(cCodeQuestions.map((q) => q.code)).size, cCodeQuestions.length);
 for (const q of cCodeQuestions) {
@@ -56,4 +56,4 @@ for (const optimization of ['-O0', '-O2']) {
   }
   console.log(`${optimization}: C ${cCodeQuestions.length}문항 실행 출력 일치`);
 }
-console.log(`${archive ? '보관 C 55문항' : '하 65·중 75·상 70개'}, ID/코드 중복 없음, 해설/추적/출력 채점 검증 완료`);
+console.log(`${archive ? '보관 C 58문항' : '하 65·중 75·상 70개'}, ID/코드 중복 없음, 해설/추적/출력 채점 검증 완료`);

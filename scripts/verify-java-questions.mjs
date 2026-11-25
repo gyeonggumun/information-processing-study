@@ -11,7 +11,7 @@ const javaCodeQuestions = archive ? previousJavaCodeQuestions : current;
 for (const level of archive ? [] : ['하', '중', '상']) {
   assert.equal(javaCodeQuestions.filter((q) => q.difficulty === level).length, { 하: 65, 중: 75, 상: 70 }[level]);
 }
-assert.equal(javaCodeQuestions.length, archive ? 45 : 210);
+assert.equal(javaCodeQuestions.length, archive ? 48 : 210);
 assert.equal(new Set(javaCodeQuestions.map((q) => q.id)).size, javaCodeQuestions.length);
 assert.equal(new Set(javaCodeQuestions.map((q) => q.code)).size, javaCodeQuestions.length);
 for (const q of javaCodeQuestions) {
@@ -43,4 +43,4 @@ for (let i = 0; i < sections.length; i += 2) {
   assert(isCodeOutputCorrect(sections[i + 1], question.answerText),
     question.id + ': 실제=' + sections[i + 1].trim() + ', 예상=' + question.answerText);
 }
-console.log(`Java ${archive ? '보관 45문항' : '하 65·중 75·상 70문항'}: 코드 컴파일·실행 출력·주석 풀이 검증 완료`);
+console.log(`Java ${archive ? '보관 48문항' : '하 65·중 75·상 70문항'}: 코드 컴파일·실행 출력·주석 풀이 검증 완료`);

@@ -4,6 +4,7 @@ import { cCodeQuestions as oldC, previousCCodeQuestions as archivedC } from './c
 import { javaCodeQuestions as oldJava, previousJavaCodeQuestions as archivedJava } from './javaCodeQuestions.js';
 import { pythonCodeQuestions as oldPython, previousPythonCodeQuestions as archivedPython } from './pythonCodeQuestions.js';
 import { sqlCodeQuestions as oldSQL, previousSqlCodeQuestions as archivedSQL } from './sqlCodeQuestions.js';
+import { reviseRepeatedCode } from './codeVarietyRevisions.js';
 import { cProgram, javaProgram } from './additionalQuestionFactory.js';
 import { reviseQuestionQuality } from './questionQualityRevisions.js';
 import { revisePracticalSuitability } from './practicalSuitabilityRevisions.js';
@@ -184,7 +185,11 @@ for (const [language, [bank, previous]] of Object.entries(inputs)) {
   });
   const quality = reviseQuestionQuality(current, language);
   const suitability = revisePracticalSuitability(quality.questions, language);
-  refreshedCodeQuestions[language] = suitability.questions;
+  refreshedCodeQuestions[language] = suitability.questions.map(question => {
+    const replacement = reviseRepeatedCode(question);
+    if (replacement !== question) removed.push(question);
+    return replacement;
+  });
   refreshedPreviousCodeQuestions[language] = [...previous, ...removed, ...quality.previous, ...suitability.previous];
   codeQualityAudit.push(...quality.audit);
   codeSuitabilityAudit.push(...suitability.audit);

@@ -9,7 +9,7 @@ const pythonCodeQuestions = archive ? previousPythonCodeQuestions : current;
 for (const level of archive ? [] : ['하', '중', '상']) {
   assert.equal(pythonCodeQuestions.filter((q) => q.difficulty === level).length, { 하: 65, 중: 75, 상: 70 }[level]);
 }
-assert.equal(pythonCodeQuestions.length, archive ? 80 : 210);
+assert.equal(pythonCodeQuestions.length, archive ? 83 : 210);
 assert.equal(new Set(pythonCodeQuestions.map((q) => q.id)).size, pythonCodeQuestions.length);
 assert.equal(new Set(pythonCodeQuestions.map((q) => q.code)).size, pythonCodeQuestions.length);
 for (const q of pythonCodeQuestions) {
@@ -46,4 +46,4 @@ for (let i = 0; i < actual.length; i += 1) {
   assert(isCodeOutputCorrect(actual[i], question.answerText),
     question.id + ': 실제=' + actual[i].trim() + ', 예상=' + question.answerText);
 }
-console.log(`Python ${archive ? '보관 80문항' : '하 65·중 75·상 70문항'}: 실제 실행 출력·주석 풀이 검증 완료`);
+console.log(`Python ${archive ? '보관 83문항' : '하 65·중 75·상 70문항'}: 실제 실행 출력·주석 풀이 검증 완료`);
