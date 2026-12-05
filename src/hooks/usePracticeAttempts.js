@@ -9,7 +9,7 @@ export function usePracticeAttempts() {
   const { user } = useAuth();
   const userId = user?.id;
   const [revision, setRevision] = useState(0);
-  const [state, setState] = useState({ userId: null, attempts: null, error: '' });
+  const [state, setState] = useState({ userId: null, revision: null, attempts: null, error: '' });
 
   useEffect(() => {
     if (!userId) return;
@@ -28,9 +28,9 @@ export function usePracticeAttempts() {
     window.addEventListener('storage', onStorage);
     document.addEventListener('visibilitychange', refresh);
     loadPracticeAttempts(supabase, userId, controller.signal).then((attempts) => {
-      if (!controller.signal.aborted) setState({ userId, attempts: mergeAttempts(attempts, savedDuringLoad), error: '' });
+      if (!controller.signal.aborted) setState({ userId, revision, attempts: mergeAttempts(attempts, savedDuringLoad), error: '' });
     }).catch(() => {
-      if (!controller.signal.aborted) setState((previous) => ({ userId, attempts: previous.userId === userId ? previous.attempts : null, error: '풀이 기록을 불러오지 못했습니다. 다시 불러온 후 진행해주세요.' }));
+      if (!controller.signal.aborted) setState((previous) => ({ userId, revision, attempts: previous.userId === userId ? previous.attempts : null, error: '풀이 기록을 불러오지 못했습니다. 다시 불러온 후 진행해주세요.' }));
     });
     return () => {
       controller.abort();
@@ -42,6 +42,7 @@ export function usePracticeAttempts() {
   }, [userId, revision]);
 
   const attempts = state.userId === userId ? state.attempts : null;
+  const isFetching = Boolean(userId) && (state.userId !== userId || state.revision !== revision);
   const completedKeys = useMemo(() => new Set((attempts ?? EMPTY_ATTEMPTS).map((attempt) => practiceKey(attempt.practice_type, attempt.question_id))), [attempts]);
-  return { attempts: attempts ?? EMPTY_ATTEMPTS, completedKeys, isLoading: attempts === null, error: state.userId === userId ? state.error : '', refresh: () => setRevision((value) => value + 1) };
+  return { attempts: attempts ?? EMPTY_ATTEMPTS, completedKeys, isLoading: attempts === null, isFetching, error: state.userId === userId ? state.error : '', refresh: () => setRevision((value) => value + 1) };
 }

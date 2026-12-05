@@ -20,7 +20,7 @@ function firstAccuracy(counts) {
 
 export default function StatisticsPage() {
   const { appRole } = useAuth();
-  const { attempts, isLoading, error: loadError, refresh } = usePracticeAttempts();
+  const { attempts, isLoading, isFetching, error: loadError, refresh } = usePracticeAttempts();
   const { total, byType } = summarizePracticeStatistics(attempts);
   const ready = !isLoading && !loadError;
   const canAccessPro = hasRequiredRole(appRole, 'pro');
@@ -37,6 +37,24 @@ export default function StatisticsPage() {
         </div>
         <BarChart3 className="header-line-icon" size={42} />
       </div>
+      {loadError ? (
+        <div className="statistics-feedback notice-panel">
+          {isFetching ? (
+            <span role="status">풀이 기록을 다시 불러오는 중입니다.</span>
+          ) : (
+            <span role="alert">풀이 기록을 불러오지 못했습니다.</span>
+          )}
+          <button type="button" className="secondary-button" onClick={refresh} disabled={isFetching}>
+            {isFetching ? '불러오는 중' : '다시 불러오기'}
+          </button>
+        </div>
+      ) : (
+        (isLoading || isFetching) && (
+          <div className="statistics-feedback notice-panel" role="status">
+            {isLoading ? '풀이 기록을 불러오는 중입니다.' : '최신 풀이 기록을 확인하는 중입니다.'}
+          </div>
+        )
+      )}
       <div className="stats-summary">
         <div className="summary-card">
           <ListChecks size={18} /><span>푼 문제</span>
@@ -60,8 +78,7 @@ export default function StatisticsPage() {
             <h2 id="practice-stat-title">유형별 풀이 통계</h2>
           </div>
         </div>
-        {loadError && <p className="save-error" role="alert">{loadError} <button type="button" onClick={refresh}>다시 불러오기</button></p>}
-        {isLoading && !loadError && <p role="status">풀이 기록을 불러오는 중입니다.</p>}
+        {ready && total.submissions === 0 && <p className="notice-panel">아직 저장된 풀이 기록이 없습니다.</p>}
         {ready && (
           <div className="practice-stat-list">
             {visibleTypes.map(({ type, label, color }) => {
