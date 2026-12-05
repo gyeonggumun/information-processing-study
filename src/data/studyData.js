@@ -16,13 +16,11 @@ import { refreshedWrittenQuestions, refreshedPreviousWrittenQuestions } from './
 import { splitStudyMaterials } from './splitStudyMaterials';
 import { supplementStudyMaterials } from './supplementStudyMaterials';
 import { pastExamStudyMaterials } from './pastExamStudyMaterials';
+import { subjectCatalog } from './subjectCatalog';
 
 export const subjects = [
   {
-    id: 'software-design',
-    short: '소프트웨어 설계',
-    description: '요구사항, UML, 설계 원칙, 디자인 패턴',
-    color: 'blue',
+    ...subjectCatalog['software-design'],
     progress: 0,
     lessons: ['디자인 패턴', '소프트웨어 생명주기와 개발 방법론', '요구사항 확인과 분석', 'UML과 소프트웨어 모델링', '객체지향과 모듈 설계 원칙', 'UI 설계와 소프트웨어 아키텍처', '인터페이스 설계와 통합'],
     materials: splitStudyMaterials([
@@ -103,37 +101,25 @@ export const subjects = [
     ]).concat(pastExamStudyMaterials['software-design']),
   },
   {
-    id: 'software-development',
-    short: '소프트웨어 개발',
-    description: '자료구조, 테스트, 형상관리, 애플리케이션 테스트',
-    color: 'violet',
+    ...subjectCatalog['software-development'],
     progress: 0,
     lessons: ['자료구조와 알고리즘', '통합 구현과 데이터 연계', '서버 프로그램 구현', '소프트웨어 개발 보안', '애플리케이션 테스트 관리', '제품 소프트웨어 패키징', '소프트웨어 품질과 형상관리', '소프트웨어 유지보수와 개선', '기타 개발 기술과 신기술'],
     materials: splitStudyMaterials([...additionalSoftwareDevelopmentMaterials, ...additionalSoftwareDevelopmentReinforcements, ...supplementStudyMaterials['software-development']]).concat(pastExamStudyMaterials['software-development']),
   },
   {
-    id: 'database',
-    short: '데이터베이스 구축',
-    description: '관계 데이터베이스, SQL, 정규화, 트랜잭션',
-    color: 'cyan',
+    ...subjectCatalog.database,
     progress: 0,
     lessons: ['데이터베이스 기본 개념과 데이터 모델', '관계형 데이터 모델과 키·무결성', 'ER 모델링과 논리 데이터베이스 설계', '함수 종속과 데이터베이스 정규화', '관계대수와 관계해석', 'SQL 기본 조회와 집계', 'SQL 조인과 서브쿼리', 'SQL 정의·조작·제어와 객체', '트랜잭션·동시성 제어와 회복', '물리 데이터베이스 설계와 성능', '데이터베이스 보안과 무결성 관리', '백업·복구와 장애 대응', '데이터 전환과 품질 관리'],
     materials: splitStudyMaterials([...additionalDatabaseMaterials, ...additionalDatabaseReinforcements, ...supplementStudyMaterials.database]).concat(pastExamStudyMaterials.database),
   },
   {
-    id: 'programming',
-    short: '프로그래밍 언어 활용',
-    description: 'C, Java, Python 코드 해석과 실행 결과',
-    color: 'orange',
+    ...subjectCatalog.programming,
     progress: 0,
     lessons: ['공통 문법과 실행 결과 해석', '제어문·함수 호출·재귀', '배열·문자열·2차원 배열', 'C 포인터·구조체·정적 변수', '정렬·탐색·자료구조 구현', 'Python 컬렉션·슬라이싱·반복', 'Python 함수·클래스·복사', 'Java 객체지향·상속·다형성', 'Java 연산자·static·문법 함정', 'Java 예외·오버로딩·실행 추적'],
     materials: splitStudyMaterials([...additionalProgrammingMaterials, ...additionalProgrammingReinforcements, ...supplementStudyMaterials.programming]).concat(pastExamStudyMaterials.programming),
   },
   {
-    id: 'systems',
-    short: '정보시스템 구축 관리',
-    description: '네트워크, 보안, 시스템 운영, 신기술',
-    color: 'green',
+    ...subjectCatalog.systems,
     progress: 0,
     lessons: [
       '운영체제 기본과 시스템 명령',

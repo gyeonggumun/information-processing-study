@@ -1,7 +1,7 @@
 import { ArrowRight, BookOpenCheck, CheckCircle2, Code2, FileText, Star, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import SubjectIcon from '../components/SubjectIcon';
-import { subjects } from '../data/studyData';
+import { subjectLinks } from '../data/subjectCatalog';
 
 const primaryPaths = [
   { to: '/study', icon: BookOpenCheck, label: 'SUBJECT STUDY', title: '학습하러 가기', description: '다섯 과목의 핵심 개념을 빠른 요약으로 훑고, 상세 정리와 도식으로 깊이 있게 이해해 보세요.', action: '과목별 자료 보기', tone: 'blue' },
@@ -51,7 +51,7 @@ export default function HomePage() {
       <section className="content-section">
         <div className="section-title-row"><div><p className="section-kicker">SUBJECT LIBRARY</p><h2>다섯 과목을 차근차근 살펴보세요</h2></div><Link to="/study">전체 과목 보기 <ArrowRight size={15} /></Link></div>
         <div className="subject-grid">
-          {subjects.map((subject) => (
+          {subjectLinks.map((subject) => (
             <Link to={`/study/${subject.id}`} className="subject-card" key={subject.id}>
               <div className="subject-card-top"><span className={`subject-badge ${subject.color}`}><SubjectIcon subjectId={subject.id} /></span></div>
               <h3>{subject.short}</h3>

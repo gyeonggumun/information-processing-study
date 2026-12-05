@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BookOpen, BookOpenCheck, ChevronDown, Code2, FileText, History, Home, ListChecks, Menu, MessageSquare, BarChart3, LogIn, LogOut, Pencil, ShieldCheck, Star, UserRound, X } from 'lucide-react';
-import { subjects } from '../data/studyData';
+import { subjectLinks } from '../data/subjectCatalog';
 import { AUTH_RETURN_TO_KEY, useAuth } from '../contexts/AuthContext';
 import ProfileEditModal from './ProfileEditModal';
 import IdleSessionCountdown from './IdleSessionCountdown';
+import PageErrorBoundary from './PageErrorBoundary';
 import { appRoleLabels, hasRequiredRole } from '../lib/appRoles';
 
 function HeaderLink({ to, children, end = false, className = '', onNavigate }) {
@@ -23,7 +24,7 @@ function SubjectMenu({ onNavigate }) {
       </HeaderLink>
       <div className="dropdown-panel" role="menu">
         <div className="dropdown-heading">5과목으로 나누어 학습</div>
-        {subjects.map((subject) => (
+        {subjectLinks.map((subject) => (
           <Link key={subject.id} to={`/study/${subject.id}`} className="dropdown-link" onClick={onNavigate} role="menuitem">
             <span className={`subject-dot ${subject.color}`} />
             <span><strong>{subject.short}</strong><small>{subject.description}</small></span>
@@ -202,7 +203,11 @@ export default function Layout() {
         {idleLogoutNotice && <div className="account-restored-notice idle-logout-notice" role="status"><span>1시간 동안 활동이 없어 자동 로그아웃되었습니다. 계속 학습하려면 다시 로그인해주세요.</span><button type="button" onClick={dismissIdleLogoutNotice} aria-label="자동 로그아웃 안내 닫기"><X size={16} /></button></div>}
         {singleSessionNotice && <div className="account-restored-notice idle-logout-notice" role="status"><span>{singleSessionNotice === 'replaced' ? '다른 기기 또는 브라우저에서 같은 계정으로 로그인하여 현재 접속이 종료되었습니다.' : '접속 상태를 확인하지 못해 로그아웃했습니다. 연결을 확인한 뒤 다시 로그인해주세요.'}</span><button type="button" onClick={dismissSingleSessionNotice} aria-label="접속 종료 안내 닫기"><X size={16} /></button></div>}
         {accountRestored && <div className="account-restored-notice" role="status"><span>탈퇴 예약이 취소되어 기존 계정과 학습 데이터를 정상적으로 이용할 수 있습니다.</span><button type="button" onClick={dismissAccountRestored} aria-label="안내 닫기"><X size={16} /></button></div>}
-        <Outlet />
+        <PageErrorBoundary pathname={location.pathname}>
+          <Suspense fallback={<div className="auth-loading" role="status">페이지를 불러오는 중입니다.</div>}>
+            <Outlet />
+          </Suspense>
+        </PageErrorBoundary>
       </main>
       <footer className="site-footer">
         정처기학습 플랫폼 <span>·</span> 정보처리기사 실기 학습
