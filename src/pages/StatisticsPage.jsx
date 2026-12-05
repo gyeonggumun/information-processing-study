@@ -1,25 +1,94 @@
 import { BarChart3, CheckCircle2, CircleX, ListChecks } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { usePracticeAttempts } from '../hooks/usePracticeAttempts';
+import { hasRequiredRole } from '../lib/appRoles';
+import { summarizePracticeStatistics } from '../lib/practiceHistory';
 
 const practiceTypes = [
-  { label: '기출문제', type: 'exam', color: 'blue' },
+  { label: '기출 유형 연습', type: 'exam', color: 'blue' },
   { label: 'C', type: 'C', color: 'cyan' },
   { label: 'Java', type: 'Java', color: 'orange' },
   { label: 'Python', type: 'Python', color: 'green' },
   { label: 'SQL', type: 'SQL', color: 'violet' },
+  { label: '실기 복원', type: 'restored', color: 'blue', pro: true },
+  { label: '실기 유사', type: 'similar', color: 'violet', pro: true },
 ];
 
+function firstAccuracy(counts) {
+  return counts?.solved ? Math.round((counts.firstCorrect / counts.solved) * 100) : null;
+}
+
 export default function StatisticsPage() {
-  const { attempts, isLoading, error: loadError } = usePracticeAttempts();
+  const { appRole } = useAuth();
+  const { attempts, isLoading, error: loadError, refresh } = usePracticeAttempts();
+  const { total, byType } = summarizePracticeStatistics(attempts);
+  const ready = !isLoading && !loadError;
+  const canAccessPro = hasRequiredRole(appRole, 'pro');
+  const accuracy = firstAccuracy(total);
+  const visibleTypes = practiceTypes.filter(({ type, pro }) => !pro || canAccessPro || byType.has(type));
 
-  const stats = practiceTypes.map((item) => {
-    const typeAttempts = attempts.filter((attempt) => attempt.practice_type === item.type);
-    const correct = typeAttempts.filter((attempt) => attempt.is_correct).length;
-    return { ...item, solved: typeAttempts.length, correct, accuracy: typeAttempts.length ? Math.round((correct / typeAttempts.length) * 100) : 0 };
-  });
-  const totalSolved = stats.reduce((total, item) => total + item.solved, 0);
-  const totalCorrect = stats.reduce((total, item) => total + item.correct, 0);
-  const accuracy = totalSolved ? Math.round((totalCorrect / totalSolved) * 100) : 0;
-
-  return <div className="subpage"><div className="subpage-header"><div><p className="eyebrow">LEARNING ANALYTICS</p><h1>통계</h1><p>기출문제와 코드·SQL 연습의 내 풀이 기록을 확인합니다.</p></div><BarChart3 className="header-line-icon" size={42} /></div><div className="stats-summary"><div className="summary-card"><ListChecks size={18} /><span>총 풀이 문제</span><strong>{totalSolved}문제</strong></div><div className="summary-card"><CheckCircle2 size={18} /><span>전체 정답률</span><strong>{accuracy}%</strong></div><div className="summary-card"><CircleX size={18} /><span>누적 오답</span><strong>{totalSolved - totalCorrect}문제</strong></div></div><div className="statistics-panel panel"><div className="section-title-row compact"><div><p className="section-kicker">MY PRACTICE PERFORMANCE</p><h2>유형별 풀이 통계</h2></div><span className="muted-tag">{isLoading ? '불러오는 중' : '내 기록'}</span></div>{loadError ? <p className="save-error" role="alert">{loadError}</p> : <div className="practice-stat-list">{stats.map((item) => <article className="practice-stat-row" key={item.label}><div className="practice-stat-heading"><span className={`subject-dot ${item.color}`} /><strong>{item.label}</strong></div><div className="practice-stat-values"><span><b>{item.solved}</b>문제 풀이</span><span><b>{item.correct}</b>문제 정답</span><strong>{item.accuracy}%</strong></div><div className="stat-track"><i className={item.color} style={{ width: `${item.accuracy}%` }} /></div></article>)}</div>}</div><div className="notice-panel"><BarChart3 size={19} /><span>기출문제 정답 제출 시 내 계정에 풀이 기록이 저장되며, 통계는 계정별로 분리됩니다.</span></div></div>;
+  return (
+    <div className="subpage">
+      <div className="subpage-header">
+        <div>
+          <p className="eyebrow">LEARNING ANALYTICS</p>
+          <h1>통계</h1>
+          <p>내 계정에 저장된 풀이를 유형별로 확인합니다.</p>
+        </div>
+        <BarChart3 className="header-line-icon" size={42} />
+      </div>
+      <div className="stats-summary">
+        <div className="summary-card">
+          <ListChecks size={18} /><span>푼 문제</span>
+          <strong>{ready ? `${total.solved}개` : '—'}</strong>
+          <small>총 제출 {ready ? `${total.submissions}회` : '—'}</small>
+        </div>
+        <div className="summary-card">
+          <CheckCircle2 size={18} /><span>첫 풀이 정답률</span>
+          <strong>{ready && accuracy !== null ? `${accuracy}%` : '—'}</strong>
+        </div>
+        <div className="summary-card">
+          <CircleX size={18} /><span>오답 제출</span>
+          <strong>{ready ? `${total.wrongSubmissions}회` : '—'}</strong>
+          <small>오답 복습 포함</small>
+        </div>
+      </div>
+      <section className="statistics-panel panel" aria-labelledby="practice-stat-title">
+        <div className="section-title-row compact">
+          <div>
+            <p className="section-kicker">MY PRACTICE PERFORMANCE</p>
+            <h2 id="practice-stat-title">유형별 풀이 통계</h2>
+          </div>
+        </div>
+        {loadError && <p className="save-error" role="alert">{loadError} <button type="button" onClick={refresh}>다시 불러오기</button></p>}
+        {isLoading && !loadError && <p role="status">풀이 기록을 불러오는 중입니다.</p>}
+        {ready && (
+          <div className="practice-stat-list">
+            {visibleTypes.map(({ type, label, color }) => {
+              const counts = byType.get(type);
+              const rate = firstAccuracy(counts);
+              return (
+                <article className="practice-stat-row" key={type}>
+                  <div className="practice-stat-heading"><span className={`subject-dot ${color}`} /><strong>{label}</strong></div>
+                  <div className="practice-stat-values">
+                    <span>푼 문제 <b>{counts?.solved ?? 0}개</b></span>
+                    <span>제출 <b>{counts?.submissions ?? 0}회</b></span>
+                    <span>첫 풀이 정답률 <b>{rate === null ? '—' : `${rate}%`}</b></span>
+                  </div>
+                  <div className="stat-track" aria-hidden="true"><i className={color} style={{ width: `${rate ?? 0}%` }} /></div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+      <div className="notice-panel">
+        <BarChart3 size={19} aria-hidden="true" />
+        <span>
+          같은 문제를 여러 번 제출해도 푼 문제 수에는 한 번만 집계합니다. 정답률은 문제마다 첫 제출 결과로 계산합니다.
+          {visibleTypes.some(({ pro }) => pro) && ' 실기 복원과 실기 유사는 직접 기록한 채점 결과를 사용합니다.'}
+        </span>
+      </div>
+    </div>
+  );
 }

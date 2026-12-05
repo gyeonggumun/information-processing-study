@@ -24,6 +24,41 @@ export function summarizePracticeHistory(attempts) {
   return [...latest.values()];
 }
 
+function createPracticeCounts() {
+  return { solved: 0, submissions: 0, firstCorrect: 0, wrongSubmissions: 0 };
+}
+
+function getStatisticsType({ practice_type: type, question_id: questionId }) {
+  if (type === 'exam' && questionId.startsWith('past-')) return 'restored';
+  if (type === 'exam' && questionId.startsWith('similar-')) return 'similar';
+  return type;
+}
+
+export function summarizePracticeStatistics(attempts) {
+  const total = createPracticeCounts();
+  const byType = new Map();
+  const seen = new Set();
+
+  // 저장 기록은 최신순이므로 역순으로 순회하면 각 문제의 첫 제출부터 만납니다.
+  for (let index = attempts.length - 1; index >= 0; index--) {
+    const attempt = attempts[index];
+    const type = getStatisticsType(attempt);
+    if (!byType.has(type)) byType.set(type, createPracticeCounts());
+    const key = practiceKey(attempt.practice_type, attempt.question_id);
+    const isFirst = !seen.has(key);
+    seen.add(key);
+
+    for (const counts of [total, byType.get(type)]) {
+      counts.submissions++;
+      counts.wrongSubmissions += Number(!attempt.is_correct);
+      counts.solved += Number(isFirst);
+      counts.firstCorrect += Number(isFirst && attempt.is_correct);
+    }
+  }
+
+  return { total, byType };
+}
+
 export async function loadPracticeAttempts(client, userId, signal) {
   const all = [];
   for (let offset = 0; ; offset += 500) {

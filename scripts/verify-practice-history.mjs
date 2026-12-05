@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getUnseenQuestions, loadPracticeAttempts, mergeAttempts, practiceKey, savePracticeAttempt, summarizePracticeHistory } from '../src/lib/practiceHistory.js';
+import { getUnseenQuestions, loadPracticeAttempts, mergeAttempts, practiceKey, savePracticeAttempt, summarizePracticeHistory, summarizePracticeStatistics } from '../src/lib/practiceHistory.js';
 
 const types = ['exam', 'C', 'Java', 'Python', 'SQL'];
 const record = (id, type = 'exam', correct = true, time = '2026-10-16T00:00:00Z') => ({ id, user_id: 'owner', practice_type: type, question_id: id, is_correct: correct, created_at: time });
@@ -38,6 +38,21 @@ assert.equal(summary[0].attempt.is_correct, true);
 assert.equal(summary[0].count, 2);
 assert.equal(rows.length, 3, '해설 요약은 원본 통계를 변경하지 않음');
 
+const firstWrong = record('first-wrong', 'exam', false);
+firstWrong.question_id = 'same';
+const reviewed = record('reviewed', 'exam', true, '2026-10-16T02:00:00Z');
+reviewed.question_id = 'same';
+const statistics = summarizePracticeStatistics(mergeAttempts(rows, [
+  reviewed, firstWrong, record('past-2023-1-q1'), record('similar-example', 'exam', false),
+]));
+const oneWrongThenRight = { solved: 1, submissions: 2, firstCorrect: 0, wrongSubmissions: 1 };
+assert.deepEqual(statistics.total, { solved: 5, submissions: 7, firstCorrect: 2, wrongSubmissions: 3 });
+assert.deepEqual(statistics.byType.get('exam'), oneWrongThenRight);
+assert.deepEqual(statistics.byType.get('SQL'), oneWrongThenRight);
+assert.deepEqual(statistics.byType.get('restored'), { solved: 1, submissions: 1, firstCorrect: 1, wrongSubmissions: 0 });
+assert.deepEqual(statistics.byType.get('similar'), { solved: 1, submissions: 1, firstCorrect: 0, wrongSubmissions: 1 });
+assert.deepEqual(summarizePracticeStatistics([]).total, { solved: 0, submissions: 0, firstCorrect: 0, wrongSubmissions: 0 });
+
 // 1,000건 이상도 계정 필터·안정적 정렬·500건 페이지 조회를 유지합니다.
 const source = Array.from({ length: 1203 }, (_, index) => record(String(index).padStart(5, '0')));
 const ranges = [];
@@ -61,4 +76,4 @@ for (const duplicate of [false, true]) {
 }
 await assert.rejects(savePracticeAttempt({ from: () => ({ insert() { return this; }, select() { return this; }, single: async () => ({ error: Error('save failed') }) }) }, record('failure')), /save failed/);
 
-console.log('PASS: 5유형·3난이도 비중복 출제, 전체 완료, 정답·오답 제외, 최신 풀이 요약, 1,203건 계정별 조회, 저장 오류·동일 UUID 재시도');
+console.log('PASS: 비중복 출제, 최신 풀이 요약, 첫 제출 통계와 유형별 집계, 계정별 조회, 저장 오류·동일 UUID 재시도');
