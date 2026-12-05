@@ -32,5 +32,24 @@ export default function LoginPage() {
     }
   };
 
-  return <div className="login-page"><section className="login-card"><div className="login-icon"><LockKeyhole size={24} /></div><p className="eyebrow">MEMBERS ONLY</p><h1>학습을 시작하려면<br />로그인해주세요.</h1><p>자료 학습, 기출문제 풀이, 코드 연습과 통계를 저장하려면 Google 계정으로 로그인해주세요.</p>{accountNotice && <p className="login-error" role="status">{accountNotice}</p>}<button type="button" className="google-login-button" onClick={handleGoogleLogin} disabled={isGoogleLoading}><span aria-hidden="true">G</span>{isGoogleLoading ? 'Google로 이동 중...' : 'Google로 로그인 또는 회원가입'}</button>{error && <p className="login-error" role="alert">{error}</p>}<p className="login-note">처음 Google 로그인 후 사용할 닉네임을 설정합니다.</p><Link className="text-link" to="/">홈으로 돌아가기 <ArrowRight size={14} /></Link></section></div>;
+  return (
+    <div className="login-page">
+      <section className="login-card">
+        <div className="login-icon"><LockKeyhole size={24} /></div>
+        <p className="eyebrow">MEMBERS ONLY</p>
+        <h1>학습을 시작하려면<br />로그인해주세요.</h1>
+        <p>자료 학습, 기출문제 풀이, 코드 연습과 통계를 저장하려면 Google 계정으로 로그인해주세요.</p>
+        {accountNotice && <p className="login-error" role="status">{accountNotice}</p>}
+        <button type="button" className="google-login-button" onClick={handleGoogleLogin} disabled={isGoogleLoading}>
+          <span aria-hidden="true">G</span>{isGoogleLoading ? 'Google로 이동 중...' : 'Google로 로그인 또는 회원가입'}
+        </button>
+        {error && <p className="login-error" role="alert">{error}</p>}
+        <p className="login-note">처음 Google 로그인 후 사용할 닉네임을 설정합니다.</p>
+        <div className="login-links">
+          <Link className="text-link" to="/login-help">로그인이 안 되나요?</Link>
+          <Link className="text-link" to="/">홈으로 돌아가기 <ArrowRight size={14} aria-hidden="true" /></Link>
+        </div>
+      </section>
+    </div>
+  );
 }

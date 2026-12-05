@@ -550,6 +550,14 @@ a { color: inherit; }
 .admin-section-navigation a.active { color: var(--blue); background: var(--blue-soft); border-color: #9ec1f4; }
 .admin-section-navigation a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .footer-inquiry-link { margin-left: 14px; color: var(--muted); }
+.login-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.login-help-card { width: min(100%, 600px); }
+.login-help-section { margin-bottom: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.login-help-section h2 { margin: 0; color: var(--text); font-size: 16px; }
+.login-help-section dl, .login-help-section p { margin: 10px 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.login-help-section dt { margin-top: 10px; color: var(--text); font-weight: 700; }
+.login-help-section dd { margin: 2px 0 0; }
+.support-email { overflow-wrap: anywhere; user-select: all; }
 .inquiry-form, .inquiry-reply-form { display: grid; gap: 10px; }
 .inquiry-form, .inquiry-list { margin-bottom: 24px; padding: 24px; }
 .inquiry-form h2, .inquiry-list h2 { margin: 0; font-size: 20px; }

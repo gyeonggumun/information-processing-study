@@ -124,7 +124,7 @@ export default function Layout() {
       return;
     }
 
-    if (!hasNickname && !['/profile/setup', '/login'].includes(location.pathname)) {
+    if (!hasNickname && !['/profile/setup', '/login', '/login-help'].includes(location.pathname)) {
       navigate('/profile/setup', { replace: true });
     }
   }, [hasNickname, isLoading, isLoggedIn, location.hash, location.pathname, location.search, navigate]);
@@ -204,7 +204,10 @@ export default function Layout() {
         {accountRestored && <div className="account-restored-notice" role="status"><span>탈퇴 예약이 취소되어 기존 계정과 학습 데이터를 정상적으로 이용할 수 있습니다.</span><button type="button" onClick={dismissAccountRestored} aria-label="안내 닫기"><X size={16} /></button></div>}
         <Outlet />
       </main>
-      <footer className="site-footer">정처기학습 플랫폼 <span>·</span> 정보처리기사 실기 학습 <Link to="/inquiries" className="footer-inquiry-link">문의하기</Link></footer>
+      <footer className="site-footer">
+        정처기학습 플랫폼 <span>·</span> 정보처리기사 실기 학습
+        <Link to={isLoggedIn && hasNickname ? '/inquiries' : '/login-help'} className="footer-inquiry-link">문의하기</Link>
+      </footer>
       {isLoggedIn && profileModalOpen && <ProfileEditModal email={user?.email} nickname={nickname} onCheckAvailability={checkNicknameAvailability} onSave={handleNicknameSave} onDeleteAccount={handleAccountDelete} onClose={() => setProfileModalOpen(false)} />}
     </div>
   );
