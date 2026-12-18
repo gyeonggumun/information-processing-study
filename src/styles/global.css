@@ -551,7 +551,8 @@ a { color: inherit; }
 .admin-section-navigation a { padding: 10px 16px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 800; }
 .admin-section-navigation a.active { color: var(--blue); background: var(--blue-soft); border-color: #9ec1f4; }
 .admin-section-navigation a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.footer-inquiry-link { margin-left: 14px; color: var(--muted); }
+.footer-inquiry-link { display: inline-block; margin-left: 14px; color: var(--muted); }
+.login-note a { color: var(--blue); text-decoration: underline; }
 .login-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
 .login-help-card { width: min(100%, 600px); }
 .login-help-section { margin-bottom: 20px; padding-top: 16px; border-top: 1px solid var(--line); }

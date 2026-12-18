@@ -1,7 +1,7 @@
 import { ArrowRight, Mail } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { supportEmail } from '../lib/supportContact';
 
-const supportEmail = 'lion989072@gmail.com';
 const supportUrl = `mailto:${supportEmail}?subject=${encodeURIComponent('[정처기학습 플랫폼] 로그인 문의')}`;
 
 export default function LoginHelpPage() {

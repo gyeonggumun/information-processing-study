@@ -125,7 +125,7 @@ export default function Layout() {
       return;
     }
 
-    if (!hasNickname && !['/profile/setup', '/login', '/login-help'].includes(location.pathname)) {
+    if (!hasNickname && !['/profile/setup', '/login', '/login-help', '/privacy', '/terms'].includes(location.pathname)) {
       navigate('/profile/setup', { replace: true });
     }
   }, [hasNickname, isLoading, isLoggedIn, location.hash, location.pathname, location.search, navigate]);
@@ -212,6 +212,8 @@ export default function Layout() {
       <footer className="site-footer">
         정처기학습 플랫폼 <span>·</span> 정보처리기사 실기 학습
         <Link to={isLoggedIn && hasNickname ? '/inquiries' : '/login-help'} className="footer-inquiry-link">문의하기</Link>
+        <Link to="/privacy" className="footer-inquiry-link">개인정보처리방침</Link>
+        <Link to="/terms" className="footer-inquiry-link">이용약관</Link>
       </footer>
       {isLoggedIn && profileModalOpen && <ProfileEditModal email={user?.email} nickname={nickname} onCheckAvailability={checkNicknameAvailability} onSave={handleNicknameSave} onDeleteAccount={handleAccountDelete} onClose={() => setProfileModalOpen(false)} />}
     </div>
