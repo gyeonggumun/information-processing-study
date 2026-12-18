@@ -13,6 +13,7 @@ import './styles/reading.css';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const LoginHelpPage = lazy(() => import('./pages/LoginHelpPage'));
+const PolicyPage = lazy(() => import('./pages/PolicyPage'));
 const ProfileSetupPage = lazy(() => import('./pages/ProfileSetupPage'));
 const StudyPage = lazy(() => import('./pages/StudyPage'));
 const ExamsPage = lazy(() => import('./pages/ExamsPage'));
@@ -44,6 +45,8 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/login-help" element={<LoginHelpPage />} />
+              <Route path="/privacy" element={<PolicyPage type="privacy" />} />
+              <Route path="/terms" element={<PolicyPage type="terms" />} />
               <Route path="/profile/setup" element={<ProfileSetupPage />} />
               <Route path="/study" element={<ProtectedRoute><StudyPage /></ProtectedRoute>} />
               <Route path="/study/:subjectId" element={<ProtectedRoute><StudyPage /></ProtectedRoute>} />

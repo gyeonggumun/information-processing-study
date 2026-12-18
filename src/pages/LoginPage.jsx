@@ -45,6 +45,7 @@ export default function LoginPage() {
         </button>
         {error && <p className="login-error" role="alert">{error}</p>}
         <p className="login-note">처음 Google 로그인 후 사용할 닉네임을 설정합니다.</p>
+        <p className="login-note">계정 이용 조건과 개인정보 처리 기준은 <Link to="/terms">이용약관</Link>과 <Link to="/privacy">개인정보처리방침</Link>에서 확인할 수 있습니다.</p>
         <div className="login-links">
           <Link className="text-link" to="/login-help">로그인이 안 되나요?</Link>
           <Link className="text-link" to="/">홈으로 돌아가기 <ArrowRight size={14} aria-hidden="true" /></Link>
