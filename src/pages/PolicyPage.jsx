@@ -16,12 +16,13 @@ function PrivacyPolicy() {
     <section>
       <h2>보유·삭제 기준</h2>
       <p>계정과 연결된 학습 기록·사이트 문의는 계정 삭제 시 함께 삭제합니다. 탈퇴를 신청했다면 7일 이내에 다시 로그인해 신청을 취소할 수 있습니다. 탈퇴 신청 후 7일이 지나거나 90일간 접속이 없으면 계정이 삭제 대상이 됩니다.</p>
-      <p>이메일로 보낸 문의는 사이트의 계정 기록과 별도로 처리합니다.</p>
+      <p>이메일로 접수한 문의와 답변은 답변 완료일부터 90일간 보관한 뒤 삭제합니다.</p>
     </section>
     <section>
       <h2>서비스 제공에 이용하는 외부 서비스</h2>
       <ul>
         <li>Google의 계정 인증 기능을 사용합니다. 로그인 시 Google이 전달한 기본 계정 정보를 회원 인증에 사용합니다.</li>
+        <li>이메일 문의의 접수와 답변에는 Google Gmail을 사용합니다.</li>
         <li>Supabase로 로그인 세션과 계정·학습 데이터를 관리합니다. 운영 프로젝트의 주 데이터베이스 리전은 대한민국 서울입니다.</li>
         <li>Vercel을 통해 웹 페이지와 파일을 전송하며, 웹 호스팅 과정에서 요청 처리 및 서비스 운영에 필요한 접속 정보가 처리될 수 있습니다.</li>
       </ul>
@@ -31,9 +32,10 @@ function PrivacyPolicy() {
       <p>브라우저 저장소를 사용해 로그인 세션을 유지하고, 탭 사이에 풀이 기록 갱신과 로그아웃 안내를 전달합니다. 브라우저에서 사이트 데이터를 지우면 다시 로그인이 필요할 수 있습니다.</p>
     </section>
     <section>
-      <h2>개인정보 열람·수정·삭제 문의</h2>
+      <h2>개인정보 보호책임자 및 권리 행사</h2>
       <p>프로필 편집에서 닉네임을 변경하거나 탈퇴를 신청할 수 있습니다. 개인정보 열람·정정·삭제 요청은 운영 문의 이메일로 접수합니다. 요청을 처리하기 위해 본인 확인을 요청할 수 있습니다.</p>
-      <p>연락처 <a href={`mailto:${supportEmail}`}>{supportEmail}</a></p>
+      <p>개인정보 보호책임자 문경구</p>
+      <p>문의 이메일 <a href={`mailto:${supportEmail}`}>{supportEmail}</a></p>
     </section>
   </>;
 }
@@ -68,9 +70,11 @@ export default function PolicyPage({ type }) {
   return (
     <div className="subpage policy-page">
       <div className="subpage-header">
-        <h1>{isPrivacy ? '개인정보처리방침' : '이용약관'}</h1>
+        <div>
+          <h1>{isPrivacy ? '개인정보처리방침' : '이용약관'}</h1>
+          <p>시행일 <time dateTime="2026-12-18">2026년 12월 18일</time></p>
+        </div>
       </div>
-      <p className="notice-panel" role="status">공개 전 검토용 초안입니다.</p>
       <article className="panel policy-content">
         {isPrivacy ? <PrivacyPolicy /> : <TermsOfUse />}
       </article>
