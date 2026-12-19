@@ -3,12 +3,21 @@ import NicknameForm from '../components/NicknameForm';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function ProfileSetupPage() {
-  const { isLoading, isLoggedIn, hasNickname, nickname, checkNicknameAvailability, updateNickname } = useAuth();
+  const { isLoading, isLoggedIn, hasNickname, nickname, nicknameError, retryNickname, checkNicknameAvailability, updateNickname } = useAuth();
   const navigate = useNavigate();
 
   if (isLoading) return <div className="auth-loading">계정 정보를 불러오고 있습니다.</div>;
   if (!isLoggedIn) return <Navigate to="/login" replace />;
   if (hasNickname) return <Navigate to="/" replace />;
+  if (nicknameError) return (
+    <div className="profile-setup-page">
+      <section className="profile-setup-card" role="alert">
+        <h1>닉네임을 불러오지 못했어요.</h1>
+        <p>저장된 닉네임은 그대로 유지됩니다. 연결 상태를 확인하고 다시 시도해 주세요.</p>
+        <button type="button" className="primary-button" onClick={retryNickname}>다시 시도</button>
+      </section>
+    </div>
+  );
 
   const handleSave = async (nextNickname) => {
     const { error } = await updateNickname(nextNickname);

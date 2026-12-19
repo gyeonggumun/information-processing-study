@@ -68,7 +68,8 @@ function ExamMenu({ onNavigate }) {
 }
 
 export default function Layout() {
-  const { user, isLoading, isLoggedIn, hasNickname, nickname, appRole, idleSessionStore, idleLogoutNotice, dismissIdleLogoutNotice, singleSessionNotice, dismissSingleSessionNotice, accountRestored, dismissAccountRestored, logout, checkNicknameAvailability, updateNickname, deleteAccount } = useAuth();
+  const { user, isLoading, isLoggedIn, hasNickname, nickname, nicknameError, appRole, idleSessionStore, idleLogoutNotice, dismissIdleLogoutNotice, singleSessionNotice, dismissSingleSessionNotice, accountRestored, dismissAccountRestored, logout, checkNicknameAvailability, updateNickname, deleteAccount } = useAuth();
+  const profileLabel = nickname || (nicknameError ? '계정 메뉴' : '닉네임 설정');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -184,13 +185,13 @@ export default function Layout() {
           </nav>
           <div className="header-auth">{isLoggedIn && idleSessionStore && <IdleSessionCountdown store={idleSessionStore} />}{isLoggedIn ? <div className="account-menu" ref={accountRef}>
             <button ref={accountButtonRef} type="button" className="header-auth-button profile-trigger" aria-expanded={accountMenuOpen} aria-haspopup="menu" onClick={() => { setAccountMenuOpen((open) => !open); closeMobile(); }}>
-              <span className="profile-avatar"><UserRound size={15} /></span><span className="profile-trigger-name">{nickname || '닉네임 설정'}</span><ChevronDown className={accountMenuOpen ? 'account-chevron open' : 'account-chevron'} size={14} />
+              <span className="profile-avatar"><UserRound size={15} /></span><span className="profile-trigger-name">{profileLabel}</span><ChevronDown className={accountMenuOpen ? 'account-chevron open' : 'account-chevron'} size={14} />
             </button>
             {accountMenuOpen && <div className="account-dropdown" role="menu">
-              <div className="account-dropdown-heading"><span className="profile-avatar"><UserRound size={15} /></span><span><strong>{nickname || '닉네임 설정'}</strong><small>{appRoleLabels[appRole] ?? appRoleLabels.user}</small></span></div>
+              <div className="account-dropdown-heading"><span className="profile-avatar"><UserRound size={15} /></span><span><strong>{profileLabel}</strong><small>{appRoleLabels[appRole] ?? appRoleLabels.user}</small></span></div>
               {appRole === 'admin' && <Link to="/admin" role="menuitem" onClick={() => { setAccountMenuOpen(false); closeMobile(); }}><ShieldCheck size={15} /> 관리 페이지</Link>}
               {hasRequiredRole(appRole, 'pro') && <Link to="/exam-summary" role="menuitem" onClick={() => { setAccountMenuOpen(false); closeMobile(); }}><BookOpenCheck size={15} /> 실기 요약</Link>}
-              <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); setProfileModalOpen(true); }}><Pencil size={15} /> 프로필 편집</button>
+              {!isLoading && !nicknameError && <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); setProfileModalOpen(true); }}><Pencil size={15} /> 프로필 편집</button>}
               <Link to="/favorites" role="menuitem" onClick={() => { setAccountMenuOpen(false); closeMobile(); }}><Star size={15} /> 즐겨찾기</Link>
               <Link to="/practice-history" role="menuitem" onClick={() => { setAccountMenuOpen(false); closeMobile(); }}><History size={15} /> 풀이 기록</Link>
               <Link to="/inquiries" role="menuitem" onClick={() => { setAccountMenuOpen(false); closeMobile(); }}><MessageSquare size={15} /> 문의하기</Link>
@@ -215,7 +216,7 @@ export default function Layout() {
         <Link to="/privacy" className="footer-inquiry-link">개인정보처리방침</Link>
         <Link to="/terms" className="footer-inquiry-link">이용약관</Link>
       </footer>
-      {isLoggedIn && profileModalOpen && <ProfileEditModal email={user?.email} nickname={nickname} onCheckAvailability={checkNicknameAvailability} onSave={handleNicknameSave} onDeleteAccount={handleAccountDelete} onClose={() => setProfileModalOpen(false)} />}
+      {isLoggedIn && !isLoading && !nicknameError && profileModalOpen && <ProfileEditModal email={user?.email} nickname={nickname} onCheckAvailability={checkNicknameAvailability} onSave={handleNicknameSave} onDeleteAccount={handleAccountDelete} onClose={() => setProfileModalOpen(false)} />}
     </div>
   );
 }
