@@ -93,15 +93,16 @@ export function FavoritesProvider({ children }) {
       p_material_ids: reordered.map((favorite) => favorite.material_id),
     });
     if (activeUserId.current !== user.id) return false;
-    setIsReordering(false);
-
     if (saveError) {
       const { data } = await loadFavorites(user.id);
+      if (activeUserId.current !== user.id) return false;
       setFavorites(data ?? favorites);
+      setIsReordering(false);
       setError('즐겨찾기 순서를 저장하지 못했습니다. 잠시 후 다시 시도해주세요.');
       return false;
     }
 
+    setIsReordering(false);
     return true;
   }, [favorites, isReordering, pendingMaterialId, user]);
 

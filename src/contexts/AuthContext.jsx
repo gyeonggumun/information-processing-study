@@ -21,9 +21,9 @@ export function getSafeReturnPath(path) {
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
-  const [nickname, setNickname] = useState('');
+  const [profile, setProfile] = useState(null);
+  const [nicknameRequest, setNicknameRequest] = useState(0);
   const [verifiedRole, setVerifiedRole] = useState(null);
-  const [nicknameUserId, setNicknameUserId] = useState(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [accountStateUserId, setAccountStateUserId] = useState(null);
   const [accountRestorationState, setAccountRestorationState] = useState('idle');
@@ -116,8 +116,14 @@ export function AuthProvider({ children }) {
   const user = !isRoleReady || isIdleExpired || singleSessionState !== 'active' ? null : session?.user ?? null;
   const userId = user?.id ?? null;
   const isAccountStateLoading = Boolean(userId && (accountStateUserId !== userId || accountRestorationState === 'checking' || accountRestorationState === 'expired'));
-  const isLoading = isAuthLoading || Boolean(sessionUserId && (singleSessionState === 'checking' || !isRoleReady)) || isAccountStateLoading || Boolean(userId && nicknameUserId !== userId);
-  const currentNickname = userId && nicknameUserId === userId ? nickname : '';
+  const currentProfile = userId && profile?.userId === userId ? profile : null;
+  const isLoading = isAuthLoading || Boolean(sessionUserId && (singleSessionState === 'checking' || !isRoleReady)) || isAccountStateLoading || Boolean(userId && !currentProfile);
+  const currentNickname = currentProfile?.nickname ?? '';
+  const nicknameError = Boolean(currentProfile?.error);
+  const retryNickname = () => {
+    setProfile(null);
+    setNicknameRequest(request => request + 1);
+  };
   const hasNickname = Boolean(currentNickname);
 
   useEffect(() => {
@@ -142,28 +148,23 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let isMounted = true;
-    if (!userId) {
-      setNickname('');
-      setNicknameUserId(null);
-      return () => { isMounted = false; };
-    }
-
-    setNickname('');
-    setNicknameUserId(null);
+    setProfile(null);
+    if (!userId) return;
     const loadNickname = async () => {
-      const { data, error } = await supabase.rpc('get_my_nickname');
+      const { data, error } = await supabase.rpc('get_my_nickname').abortSignal(AbortSignal.timeout(10_000));
       if (!isMounted) return;
-      setNickname(error || typeof data !== 'string' ? '' : data);
-      setNicknameUserId(userId);
+      if (error || (data !== null && typeof data !== 'string')) {
+        setProfile({ userId, error: true });
+        return;
+      }
+      setProfile({ userId, nickname: data ?? '' });
     };
     loadNickname().catch(() => {
-      if (!isMounted) return;
-      setNickname('');
-      setNicknameUserId(userId);
+      if (isMounted) setProfile({ userId, error: true });
     });
 
     return () => { isMounted = false; };
-  }, [userId]);
+  }, [userId, nicknameRequest]);
 
   useEffect(() => {
     let isMounted = true;
@@ -255,7 +256,9 @@ export function AuthProvider({ children }) {
 
   const updateNickname = async (nextNickname) => {
     const { data, error } = await supabase.rpc('save_nickname', { p_nickname: nextNickname });
-    if (!error && typeof data === 'string') setNickname(data);
+    if (!error && typeof data === 'string') {
+      setProfile(current => current?.userId === userId ? { userId, nickname: data } : current);
+    }
     return { error };
   };
 
@@ -272,7 +275,7 @@ export function AuthProvider({ children }) {
     return supabase.auth.signOut({ scope: 'local' });
   };
 
-  return <AuthContext.Provider value={{ user, nickname: currentNickname, appRole: userId && nicknameUserId === userId ? appRole : 'user', hasNickname, isLoggedIn: Boolean(user), isLoading, idleSessionStore, idleLogoutNotice, dismissIdleLogoutNotice, singleSessionNotice, dismissSingleSessionNotice, accountRestored, dismissAccountRestored: () => setAccountRestored(false), loginWithGoogle, checkNicknameAvailability, updateNickname, deleteAccount, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, nickname: currentNickname, nicknameError, retryNickname, appRole: currentProfile ? appRole : 'user', hasNickname, isLoggedIn: Boolean(user), isLoading, idleSessionStore, idleLogoutNotice, dismissIdleLogoutNotice, singleSessionNotice, dismissSingleSessionNotice, accountRestored, dismissAccountRestored: () => setAccountRestored(false), loginWithGoogle, checkNicknameAvailability, updateNickname, deleteAccount, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
