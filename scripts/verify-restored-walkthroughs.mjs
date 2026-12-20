@@ -45,6 +45,20 @@ for (const [id, setup, expected] of sqlCases) {
   const db = new DatabaseSync(':memory:');
   try {
     db.exec(setup);
+    if (q.blocks.some(b => b.type === 'image')) {
+      const displayed = getRestoredProblemBlocks(q);
+      for (const table of displayed.filter(b => b.type === 'table')) {
+        const sql = table.caption === '결과' ? q.walk.annotatedCode : `SELECT * FROM "${table.caption}"`;
+        const result = db.prepare(sql).all();
+        const rows = result.map(row => Object.values(row).map(v => v === null ? 'NULL' : String(v)));
+        assert.deepEqual(table.rows, [Object.keys(result[0]), ...rows], `${id}: 표시 표와 검산용 데이터 일치`);
+      }
+      if (['2026-2-q12', '2026-2-q13', '2026-2-q14', '2025-3-q10'].includes(id)) {
+        const sql = displayed.find(b => b.type === 'code').text;
+        const filled = sql.replace('( ① )', '이%').replace('( ② )', 'DESC');
+        assert.equal(normalize(filled), normalize(q.walk.code), `${id}: 지문 SQL과 해설 SQL 일치`);
+      }
+    }
     const actual = db.prepare(q.walk.annotatedCode).all().map(row => Object.values(row).map(String));
     const spec = restoredExamWalkthroughs[id];
     assert.deepEqual(actual, expected ?? spec.resultRows, `${id}: 주석 포함 SQL의 실제 결과`);
