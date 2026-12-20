@@ -162,7 +162,7 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         exams = list(pool.map(parse_source, SOURCES))
     if options.assets:
-        folder = ROOT / 'public' / 'restored-exams'
+        folder = CACHE / 'assets'
         folder.mkdir(parents=True, exist_ok=True)
         for exam in exams:
             for question in exam['questions']:

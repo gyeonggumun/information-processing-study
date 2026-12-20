@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { prerender } from 'react-dom/static';
 import { MemoryRouter } from 'react-router-dom';
 import { similarExamQuestions as questions } from '../src/data/similarExams.js';
 import { pickRestoredExamQuestion } from '../src/lib/restoredExamPractice.js';
@@ -113,11 +114,16 @@ const server = await createServer({ configFile: false, plugins: [react(), {
 try {
   const { setAuth } = await server.ssrLoadModule(authId);
   const { default: Page } = await server.ssrLoadModule('/src/pages/SimilarExamsPage.jsx');
+  // Pro 이상일 때만 불러오는 문제 페이지의 로딩까지 기다린다.
+  const renderPage = async () => {
+    const { prelude } = await prerender(createElement(MemoryRouter, null, createElement(Page)));
+    return (await new Response(prelude).text()).replaceAll('<!-- -->', '');
+  };
   const { default: Retry } = await server.ssrLoadModule('/src/components/ExamRetryPanel.jsx');
   const { default: Layout } = await server.ssrLoadModule('/src/components/Layout.jsx');
   for (const role of ['user', 'pro', 'admin', 'invalid']) {
     setAuth({ appRole: role, isLoading: false, isLoggedIn: true, hasNickname: true, user: { id: 'test-user' }, nickname: '검증' });
-    const page = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Page)));
+    const page = await renderPage();
     const menu = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Layout)));
     const allowed = ['pro', 'admin'].includes(role);
     assert.equal(page.includes('실기 유사 랜덤 문제'), allowed);
@@ -136,9 +142,9 @@ try {
     }
   }
   setAuth({ appRole: 'pro', isLoading: true });
-  assert(renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Page))).includes('로그인 상태를 확인'));
+  assert((await renderPage()).includes('로그인 상태를 확인'));
   setAuth({ appRole: undefined, isLoading: false, isLoggedIn: false, hasNickname: false });
-  assert(!renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Page))).includes('실기 유사 랜덤 문제'));
+  assert(!(await renderPage()).includes('실기 유사 랜덤 문제'));
   for (const file of ['PracticeHistoryPage', 'WrongAnswersPage']) assert(readFileSync(`src/pages/${file}.jsx`, 'utf8').includes('...similarExamQuestions.map'));
   console.log('PASS: Pro/Admin 메뉴·페이지·재풀이 허용, User/미확인 권한 비공개, 200문항 제출 전 힌트·해설 비노출 및 복습 해설');
 } finally { await server.close(); }
