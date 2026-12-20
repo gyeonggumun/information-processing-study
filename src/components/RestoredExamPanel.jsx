@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import RestoredDiagram from './RestoredDiagram';
 import { useAuth } from '../contexts/AuthContext';
 import { hasRequiredRole } from '../lib/appRoles';
 import { supabase } from '../lib/supabase';
@@ -11,7 +12,7 @@ import ReadingText, { AnswerConceptNotes } from './ReadingText';
 export function RestoredBlocks({ blocks, answer = false, lineNumbers = false, annotated = false }) {
   return <div className="restored-blocks">{blocks.map((block, index) => {
     if (block.type === 'code') return <pre className="restored-code" key={index}><code>{lineNumbers ? block.text.split('\n').map((line, i) => <span className="restored-code-line" key={i}><span className="restored-line-number" aria-hidden="true">{i + 1}</span>{line}{'\n'}</span>) : annotated ? block.text.split('\n').map((line, i) => <span className={/^\s*(?:\/\/|#|--)\s*\[\d+\]/.test(line) ? 'restored-annotation-comment' : undefined} key={i}>{line}{'\n'}</span>) : block.text}</code></pre>;
-    if (block.type === 'image') return <figure className="restored-figure" key={index}><img src={block.src} alt={block.alt} loading="lazy" /><figcaption><a href={block.src} target="_blank" rel="noopener noreferrer">이미지 크게 보기 <ExternalLink size={13} /></a></figcaption></figure>;
+    if (block.type === 'diagram') return <RestoredDiagram key={index} block={block} />;
     if (block.type === 'table') return <div className="restored-table-wrap" key={index} role="region" aria-label={`${block.caption || '자료'} 표 · 가로 스크롤 가능`} tabIndex={0}><table className="restored-table"><caption>{block.caption || `${answer ? '예시 답안 표' : '문제 자료 표'} ${index + 1}`}</caption><thead><tr>{block.rows[0].map((cell, j) => <th scope="col" key={j}>{cell}</th>)}</tr></thead><tbody>{block.rows.slice(1).map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} aria-label={cell === '' ? '답안 빈칸' : undefined}>{cell}</td>)}</tr>)}</tbody></table></div>;
     return <p key={index}>{block.text}</p>;
   })}</div>;
@@ -95,6 +96,6 @@ function RestoredQuestion({ question, onClose, onNext = onClose, onAttemptSaved,
         {saveStatus === 'saved' && <div className="quiz-actions"><p role="status">{result ? '정답' : '오답'}으로 기록했습니다. 풀이 기록·오답노트·기출문제 통계에 반영됩니다.</p><button type="button" className="primary-button" onClick={onNext}>{nextLabel} <ArrowRight size={15} /></button></div>}
       </>}
     </div>}
-    {(!question.similar || revealed) && <p className="restored-attribution">{question.similar ? '유형 참고: ' : '출처: '}<a href={question.sourceUrl} target="_blank" rel="noopener noreferrer">Life-Journey 복원 게시글</a> · <a href={question.license} target="_blank" rel="noopener noreferrer">CC BY 4.0</a><br />{question.similar ? `${question.referenceBasis}. 복원 원문과 다른 연습문제입니다.` : '원문을 학습용 텍스트·코드·표로 재배치하고 별도 해설과 검수 안내를 추가했습니다.'} 공식 시험지·공식 해설이 아니며 원저자의 보증·제휴를 의미하지 않습니다.</p>}
+    {(!question.similar || revealed) && <p className="restored-attribution">{question.similar ? '유형 참고: ' : '출처: '}<a href={question.sourceUrl} target="_blank" rel="noopener noreferrer">Life-Journey 복원 게시글</a> · <a href={question.license} target="_blank" rel="noopener noreferrer">CC BY 4.0</a><br />{question.similar ? `${question.referenceBasis}. 복원 원문과 다른 연습문제입니다.` : '원문을 학습용 텍스트·코드·표와 도식으로 재구성하고 별도 해설과 검수 안내를 추가했습니다.'} 공식 시험지·공식 해설이 아니며 원저자의 보증·제휴를 의미하지 않습니다.</p>}
   </section>;
 }

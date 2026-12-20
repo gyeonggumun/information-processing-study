@@ -1,5 +1,6 @@
 // 원문과 해설은 보존하고, 풀이 전에는 필요한 전제만 별도로 제시합니다.
 import { correctRestoredProblemBlock } from '../data/restoredQuestionCorrections.js';
+import { restoredMaterials } from '../data/restoredMaterials.js';
 const normalizationCondition = '모든 속성 값은 원자값입니다. 함수 종속은 (고객, 강좌)→강사와 강사→강좌 및 이들로부터 유도되는 종속만 있다고 가정합니다. 만족하는 가장 높은 정규형을 작성하세요.';
 const problemNotes = {
   'past-2026-2-q20': normalizationCondition,
@@ -25,7 +26,8 @@ export function getRestoredProblemNote(question) {
 }
 
 export function getRestoredProblemBlocks(question) {
-  const blocks = question.blocks.map(block => correctRestoredProblemBlock(question.id,block));
+  const blocks = question.blocks.flatMap(block => block.type === 'image' && restoredMaterials[question.id]
+    ? restoredMaterials[question.id] : correctRestoredProblemBlock(question.id, block));
   if (question.id === 'past-2025-1-q2') return blocks.map(block => block.type === 'image' ? {
     type: 'table', caption: '무결성 제약의 검사 기준과 위반 예시 · 원본 비교표 재구성',
     rows: [['구분', '검사 기준', '위반 예시'],

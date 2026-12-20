@@ -43,22 +43,23 @@ try {
       assert.ok(q.explanation.every(step => step.length >= 20), `${q.id}: 충분한 풀이 설명`);
       const original = source[i].questions[q.number - 1];
       assert.deepEqual(q.blocks, original.blocks, `${q.id}: 문제 조건·숫자·코드 보존`);
-      for (const blocks of [q.blocks, q.answerBlocks]) {
+      const displayed = getRestoredProblemBlocks(q);
+      if (q.blocks.some(block => block.type === 'image')) {
+        images++;
+        assert.ok(displayed.length >= q.blocks.length, `${q.id}: 자료 누락`);
+        assert.ok(displayed.some(b => ['table', 'diagram', 'code'].includes(b.type) || b.text?.includes('→')), q.id);
+      }
+      for (const blocks of [displayed, q.answerBlocks]) {
         const html = renderToStaticMarkup(createElement(RestoredBlocks, { blocks }));
+        assert(!html.includes('<img'), `${q.id}: 원문 이미지 직접 표시 금지`);
         for (const block of blocks) {
-          assert.ok(['text', 'code', 'image', 'table'].includes(block.type));
-          if (block.type === 'image') {
-            assert.match(block.src, /^\/restored-exams\/[\w-]+\.(png|jpg|webp)$/);
-            assert.ok(existsSync(`public${block.src}`));
-            const magic = readFileSync(`public${block.src}`).subarray(0, 12);
-            if (block.src.endsWith('.png')) assert.deepEqual([...magic.subarray(0, 4)], [137, 80, 78, 71]);
-            else if (block.src.endsWith('.jpg')) assert.deepEqual([...magic.subarray(0, 2)], [255, 216]);
-            else assert.equal(magic.toString('ascii', 8), 'WEBP');
-            assert.ok(html.includes(block.src));
-            assert.ok(!block.source.includes('?'), 'CDN 임시 서명은 배포하지 않음');
-            images++;
+          assert.ok(['text', 'code', 'diagram', 'table'].includes(block.type), q.id);
+          if (block.type === 'diagram') {
+            assert.ok(html.includes('<svg') && html.includes('<details>') && html.includes('role="img"'));
+            assert.ok(!html.includes('undefined') && block.description.length > 20, q.id);
           } else if (block.type === 'table') {
             assert.ok(block.rows.length > 0 && html.includes('<table'));
+            assert.ok(block.rows.every(row => row.length === block.rows[0].length), `${q.id}: 각 행의 열 수 일치`);
           } else {
             assert.equal(typeof block.text, 'string');
             assert.ok(block.text.trim());
@@ -138,9 +139,15 @@ try {
   assert.equal(restoredExamQuestions.find(q => q.id === 'past-2025-3-q4').answerBlocks.length, 5);
   assert.ok(restoredExamQuestions.find(q => q.id === 'past-2023-2-q19').blocks.some(b => b.type === 'code'), '구형 코드 표도 코드 블록으로 복원');
   assert.equal(images, 34);
+  for (const q of restoredExamQuestions) {
+    for (const block of q.blocks.filter(b => b.type === 'image')) {
+      assert(!existsSync(`public${block.src}`), `${q.id}: 원문 이미지 배포 방지`);
+      assert(!block.source.includes('?'), 'CDN 임시 서명은 배포하지 않음');
+    }
+  }
   const malicious = renderToStaticMarkup(createElement(RestoredBlocks, { blocks: [{ type: 'text', text: '<script>alert(1)</script>' }] }));
   assert.ok(malicious.includes('&lt;script&gt;') && !malicious.includes('<script>'));
-  console.log(`PASS: 전체 220문항 랜덤 후보·중복 제외·완료 처리, Pro/Admin 허용 및 일반 계정 문제·해설·오답 복습 차단, 11회차 출처·34개 도표(실제 ${images}개 참조)·원문 보존·오답 연동`);
+  console.log(`PASS: 전체 220문항 랜덤 후보·중복 제외·완료 처리, Pro/Admin 허용 및 일반 계정 문제·해설·오답 복습 차단, 11회차 출처·${images}개 자료 재구성·원문 보존·오답 연동`);
 } finally {
   await server.close();
 }
