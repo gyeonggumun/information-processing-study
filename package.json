@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/validate-summary-pdf-assets.mjs && node scripts/validate-sql-solution-tables.mjs",
+    "prebuild": "npm run verify:release && node scripts/validate-summary-pdf-assets.mjs && node scripts/validate-sql-solution-tables.mjs",
+    "verify:release": "node scripts/verify-app-roles.mjs && node scripts/verify-single-session.mjs && node scripts/verify-idle-session.mjs && node scripts/verify-practice-history.mjs && node scripts/verify-support-inquiries.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "oxlint",
