@@ -7,6 +7,8 @@ on:
       - 'supabase/migrations/**'
       - 'scripts/db_backup.py'
       - 'scripts/verify-db-recovery.py'
+      - 'scripts/verify-member-flow.sql'
+      - 'scripts/verify-single-session.sql'
       - '.github/workflows/database-recovery.yml'
   workflow_dispatch:
 
@@ -26,5 +28,5 @@ jobs:
         run: |
           apt-get update -qq
           apt-get install -y --no-install-recommends age python3
-      - name: 임시 PostgreSQL에서 합성 데이터 백업과 복구 검증
+      - name: 임시 PostgreSQL에서 복구와 일반 회원 기록 분리 검증
         run: runuser -u postgres -- env PATH="/usr/lib/postgresql/17/bin:$PATH" python3 -B scripts/verify-db-recovery.py
