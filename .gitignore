@@ -12,3 +12,16 @@ tmp/restored-exams-ui/
 output/pdf/
 .env*
 !.env.example
+
+# 데이터베이스 내보내기 및 복구 키
+*.dump
+*.dump.*
+*.backup
+*.age
+*.agekey
+*.sql.gz
+*.sql.partial
+pgpass.conf
+.pgpass
+backups/
+scripts/__pycache__/

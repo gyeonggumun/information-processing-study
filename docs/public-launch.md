@@ -65,6 +65,29 @@
 
 ## 5. 백업과 복구
 
+### 합성 데이터 복구 연습
+
+[첫 성공 기록](https://github.com/gyeonggumun/information-processing-study/actions/runs/50735581483)에서 가상 계정 3개와 9개 테이블을 검증했다. 암호화 백업은 4,390바이트로 0.036초가 걸렸고 복원과 데이터·권한 비교에 0.070초가 걸렸다. 소규모 합성 데이터의 측정값이며 운영 복구 시간을 예측하는 기준으로 사용하지 않는다.
+
+[합성 데이터 백업 복구 시험](https://github.com/gyeonggumun/information-processing-study/actions/workflows/database-recovery.yml)에서 **Run workflow → main**으로 다시 실행할 수 있다. `main`과 `codex/**`에 DB 마이그레이션, 시험 스크립트 또는 해당 워크플로 변경을 푸시해도 실행된다. 운영 접속 정보, 예약 백업, 외부 보관소는 연결하지 않는다.
+
+1. 임시 PostgreSQL 17의 로컬 소켓만 열고 `source`와 `recovered`를 만든다. 저장소의 마이그레이션에서 앱 테이블 정의와 역할 판정 함수를 가져온다. Auth는 축약한 시험 스키마를 쓰고 관리자 이메일은 가상 주소로 바꾼다.
+2. 가상 사용자 3명을 생성하고 아래 9개 테이블의 데이터를 한 번의 `pg_dump`로 읽는다. 임시 공개 키로 [age](https://github.com/FiloSottile/age)에 바로 전달해 암호화한다. 평문 덤프는 디스크에 쓰지 않는다.
+3. 복호화한 내용을 빈 시험 DB에 `pg_restore --single-transaction`으로 복원한다. 모든 행과 열을 원본과 비교하고 역할을 다시 계산한다. 세션과 무관한 테이블의 행이 섞이지 않았는지 확인한다.
+4. 복원한 시험 계정 하나를 삭제해 연관 데이터 정리와 원본 분리를 검사한다. 백업 명령 실패 시 임시 파일 정리와 손상된 암호문 거부도 시험한다. 임시 DB·키·백업은 실행 종료 시 폐기하고 파일을 아티팩트로 올리지 않는다.
+
+| 범위 | 시험 테이블 |
+| --- | --- |
+| 사용자와 Google 식별자 연결 | `auth.users`, `auth.identities` |
+| 닉네임, 탈퇴 예약, 학습·문의 기록 | `public.profiles`, `public.practice_attempts`, `public.study_favorites`, `public.exam_summary_preferences`, `public.support_inquiries` |
+| 권한과 최근 활동 | `private.account_app_roles`, `private.account_activity` |
+
+이 시험은 미리 준비한 스키마에 데이터를 옮기는 과정을 다룬다. 실제 Google 로그인, 관리형 Auth 전체 스키마, RLS, Vault, Edge Functions, 자동 삭제 잡의 실행과 재등록은 별도 격리 환경에서 검증해야 한다. 다른 서비스의 테이블, 로그인 세션, 토큰 테이블과 Storage 파일은 연습 범위에서 제외한다.
+
+### 운영 데이터 백업 전 확인
+
+실제 운영용 백업은 아직 생성하지 않는다. 보관 위치·접근 권한·보존 주기·삭제 절차를 확정하고 복구 키를 백업과 별도로 관리한다. 시험용 임시 키는 운영 백업에 사용할 수 없다. 관리형 Auth와 앱 데이터의 연결, 삭제 이력, 스키마 버전을 함께 확인한다. 프로젝트 폴더나 OneDrive 동기화 경로에 덤프와 키를 저장하지 않는다.
+
 1. Supabase Dashboard에서 현재 요금제, 사용 가능한 백업과 보존 기간을 확인한다. CLI 내보내기가 필요하면 보호된 저장소에 보관한다. 덤프는 GitHub나 공개 배포에 포함하지 않는다.
 2. 접근이 제한된 별도 환경에서 복구한다. 스키마뿐 아니라 로그인 계정·학습 기록 연결, 즐겨찾기, 권한과 예약 작업도 확인한다. 실제 사용자의 자료가 필요하지 않은 복구 연습에는 합성 데이터를 사용한다.
 3. 최근 정상 백업 시각, 복구 결과, 실제 소요 시간을 기록한다. 복구 과정에서 탈퇴·삭제된 계정이 되살아나지 않도록 복원 시점 이후에 확정된 삭제를 다시 반영한다.
