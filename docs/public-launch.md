@@ -104,7 +104,15 @@
 | `job_state`, `last_success` | 계정 정리 작업이 없으면 `missing`, 꺼졌으면 `disabled`, 최근 15분간 성공이 없으면 `stale`이다. Cron에서 등록 상태와 5분 주기를 확인한다. |
 | `succeeded_24h`, `failed_24h` | 5분마다 실행하면 하루 약 288회다. 실패나 누락이 있으면 해당 시각의 Cron과 Edge Functions 로그를 함께 확인한다. 예약 실행 성공만으로 계정 처리 결과를 판단할 수 없다. |
 | `responses_6h`, `http_errors_6h` | 최근 6시간 동안 pg_net에 남은 프로젝트 전체 응답과 오류 수다. 오류가 있거나 응답이 없으면 함수 호출 기록도 확인한다. |
-| `succeeded_over_30d` | 계정 정리 작업에서 종료 후 30일이 지난 성공 기록 수다. [pg_cron 실행 이력](https://github.com/citusdata/pg_cron#reviewing-the-cronjob_run_details-table)이 계속 쌓이면 보관 기간과 정리 대상을 검토한다. |
+| `succeeded_over_30d` | 계정 정리 작업에서 종료 후 30일이 지난 성공 기록 수다. 매일 정리 직후 0에 가까워지고 다음 실행 전까지 다시 늘어날 수 있다. |
+| `retention_active`, `retention_schedule` | 로그 정리 작업이 활성화되어 있고 GMT 기준 `17 18 * * *`인지 확인한다. |
+| `retention_last_success`, `retention_last_failure` | 첫 예약 시각 전에는 두 값이 비어 있다. 이후 최근 성공이 25시간 넘게 없거나 실패가 성공보다 최근이면 Cron 실행 이력을 확인한다. |
+
+### 예약 작업 로그 보관
+
+매일 한국 시간 오전 3시 17분에 `prune-study-cron-success-logs`가 실행된다. 동일 DB와 실행 계정의 `process-account-deletions` 및 로그 정리 작업 자체에서 종료 후 30일이 지난 성공 이력만 지운다. 실패와 진행 중인 기록은 유지한다. 삭제한 공간은 [PostgreSQL의 일반 VACUUM](https://www.postgresql.org/docs/17/sql-vacuum.html) 후 재사용할 수 있어 표시 용량이 즉시 줄지 않을 수 있다.
+
+복구 시 [등록 SQL](../scripts/schedule-cron-log-retention.sql)은 **실행 즉시 대상 기록을 한 번 삭제**하므로 먼저 점검 SQL로 대상을 확인한다. 운영 DB에 이미 등록되어 있으면 재실행할 필요가 없다. 자동 정리를 중지하려면 Supabase Cron에서 `prune-study-cron-success-logs`만 비활성화한다.
 
 요금제 기준은 [Vercel Hobby](https://vercel.com/docs/plans/hobby)와 [Supabase 요금제](https://supabase.com/pricing)에서 확인한다.
 
