@@ -147,6 +147,41 @@ def check_account_lifecycle(sql):
     print('PASS: 90-day inactivity cutoff, Pro cleanup and active account preservation')
 
 
+def check_member_flow(sql):
+    # Separate DB in the same disposable cluster. No managed Auth, Vault, HTTP or cron.
+    sql('postgres', 'create database members;')
+    sql('members', """
+        create role anon;
+        create role authenticated;
+        create role authenticator;
+        create role service_role;
+        create schema auth;
+        grant usage on schema auth to authenticated;
+        create table auth.users (id uuid primary key, email text unique, aud text, role text,
+          created_at timestamptz, updated_at timestamptz, email_confirmed_at timestamptz,
+          raw_user_meta_data jsonb);
+        create table auth.identities (user_id uuid references auth.users(id), provider text);
+        create table auth.sessions (id uuid primary key, user_id uuid references auth.users(id),
+          created_at timestamptz, updated_at timestamptz, not_after timestamptz);
+        create function auth.jwt() returns jsonb language sql stable as
+          $$select current_setting('request.jwt.claims',true)::jsonb$$;
+        create function auth.uid() returns uuid language sql stable as
+          $$select (auth.jwt()->>'sub')::uuid$$;
+    """)
+    for path in sorted(MIGRATIONS.glob('*.sql')):
+        if path.name.startswith('20261007052918_'):  # unrelated vault_notes trigger
+            continue
+        source = path.read_text(encoding='utf-8')
+        if path.name.startswith('20261007063428_'):
+            source = source[source.index('alter table public.profiles'):
+                            source.index('create or replace function private.get_account_deletion_cron_secret')]
+        sql('members', source)
+    for name in ('verify-single-session.sql', 'verify-member-flow.sql'):
+        result = sql('members', (ROOT / 'scripts' / name).read_text(encoding='utf-8'))
+        assert result.splitlines()[-1].startswith('PASS:'), name
+        print(result.splitlines()[-1])
+
+
 def drill(folder, env):
     def sql(db, query):
         return subprocess.check_output(
@@ -195,6 +230,7 @@ def drill(folder, env):
     assert subprocess.run(['age', '--decrypt', '-i', key, invalid], env=env,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0
     print('PASS: synthetic account deletion cascade, source isolation, failed dump cleanup, incomplete archive rejection')
+    check_member_flow(sql)
 
 
 if __name__ == '__main__':
