@@ -62,6 +62,7 @@ async function checkScreens(browser) {
     await page.route('**/*.js', route => route.abort());
     await page.goto('/');
     await page.getByRole('link', { name: '홈 다시 열기' }).waitFor({ state: 'visible' });
+    assert(await page.locator(`a[href="mailto:${supportEmail}"]`).isVisible(), '초기 화면 문의 주소 불일치');
     await page.unroute('**/*.js');
     await page.getByRole('link', { name: '홈 다시 열기' }).click();
     await page.getByRole('heading', { name: /문제 풀이로 확인하세요/ }).waitFor();
