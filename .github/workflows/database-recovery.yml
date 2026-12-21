@@ -1,0 +1,30 @@
+name: 합성 데이터 백업 복구 시험
+
+on:
+  push:
+    branches: [main, 'codex/**']
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/db_backup.py'
+      - 'scripts/verify-db-recovery.py'
+      - '.github/workflows/database-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container: postgres:17-bookworm
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: 암호화 및 시험 도구 준비
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends age python3
+      - name: 임시 PostgreSQL에서 합성 데이터 백업과 복구 검증
+        run: runuser -u postgres -- env PATH="/usr/lib/postgresql/17/bin:$PATH" python3 -B scripts/verify-db-recovery.py
