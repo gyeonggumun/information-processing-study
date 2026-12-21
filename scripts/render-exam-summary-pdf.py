@@ -16,7 +16,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
-from reportlab.platypus import BaseDocTemplate, Flowable, Frame, NextPageTemplate, PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import BaseDocTemplate, Flowable, Frame, FrameBreak, NextPageTemplate, PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--output', required=True)
@@ -97,8 +97,23 @@ def table(columns, rows, widths, header_color=BLUE):
     return result
 
 
-def compact_terms(items, color):
-    rows = [[Paragraph(f'<b>{html.escape(clean(item["name"]))}</b>  |  {html.escape(clean(item["summary"]))}', styles['cell'])] for item in items]
+def subnet_reference():
+    return table(['프리픽스', '/24', '/25', '/26', '/27', '/28', '/29', '/30'],
+                 [['마스크 끝자리', 0, 128, 192, 224, 240, 248, 252],
+                  ['전체 주소', 256, 128, 64, 32, 16, 8, 4],
+                  ['사용 가능 호스트', 254, 126, 62, 30, 14, 6, 2]],
+                 [96] + [(WIDTH - 96) / 7] * 7)
+
+
+def subnet_steps():
+    return [
+        p('/26은 마지막 옥텟을 64씩 나눕니다. 77이 들어가는 64~127 구간의 양 끝이 네트워크와 브로드캐스트입니다.', 'note'),
+        p('/22는 세 번째 옥텟을 4씩 나눕니다. 9는 8~11에 속하고 마지막 옥텟은 0~255 전체를 사용합니다.', 'note'),
+    ]
+
+
+def compact_terms(items, color, style=None):
+    rows = [[Paragraph(f'<b>{html.escape(clean(item["name"]))}</b>  |  {html.escape(clean(item["summary"]))}', style or styles['cell'])] for item in items]
     result = Table(rows, colWidths=[COL_W], hAlign='LEFT')
     result.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
@@ -188,23 +203,20 @@ wide_frame = Frame(MARGIN, 38, WIDTH, PAGE_H - 78, id='wide', leftPadding=0, rig
 doc.addPageTemplates([PageTemplate(id='columns', frames=frames, onPage=page_header), PageTemplate(id='wide', frames=[wide_frame], onPage=page_header)])
 
 story = []
-card_count = sum(len(section['cards']) for section in data['sections'])
 for section_index, section in enumerate(data['sections']):
     if section_index:
         story.append(PageBreak())
-    else:
-        story.extend([p('시험 직전 핵심 요약', 'title'), p(f'전체 {card_count}개 요약 자료를 5과목의 용어·비교 기준으로 압축했습니다. 왼쪽 열부터 읽고 오른쪽 열로 이어서 확인하세요. 마지막 두 장은 계산 공식과 예제입니다.', 'body')])
     color = colors.HexColor(SUBJECT_COLORS[section_index])
-    story.append(heading(f'{section_index + 1:02d}  {section["title"]}', section['id']))
+    count = len(section['cards'])
+    size = 11 if count <= 6 else 10 if count <= 8 else 9
+    review_style = ParagraphStyle('review', parent=styles['cell'], fontSize=size, leading=size * 1.4)
+    styles['subject'] = ParagraphStyle('subject', parent=styles['section'], textColor=color)
+    story.append(heading(f'{section_index + 1:02d}  {section["title"]}', section['id'], style='subject'))
     for card_index, card in enumerate(section['cards']):
+        if card_index == (count + 1) // 2:
+            story.extend([FrameBreak, p(f'시험 직전 복습  /  {count}개 주제', 'body')])
         story.append(heading(f'{card_index + 1:02d}  {card["title"]}', card['id'], level=1, style='card'))
-        if card['title'] in ['응집도', '결합도', 'DB 설계 절차', 'OSI와 TCP/IP', '프리픽스 변환', '시간 지표 공식']:
-            story.append(p(card['memory'], 'memory'))
-        terms = compact_terms(card['items'], color)
-        terms.keepWithNext = bool(card.get('caution'))
-        story.append(terms)
-        if card.get('caution'):
-            story.append(p('구별: ' + card['caution'], 'note'))
+        story.append(compact_terms(card['items'], color, review_style))
 
 calc = data['calculations']
 story.extend([NextPageTemplate('wide'), PageBreak(), heading('06  계산 공식 - CPU 스케줄링', 'calculation-cpu'),
@@ -230,13 +242,14 @@ story.extend([p('시간 단위 ms. 반올림은 마지막 평균에서 합니다
               p('검산 예: SRTF에서 P1 완료=10 → 반환=10-0=10 → 대기=10-6=4. 전체 평균 대기=(4+0+1)/3=1.67ms.', 'body'),
               PageBreak(), heading('07  계산 공식 - 서브넷과 페이지 교체', 'calculation-network'),
               p('호스트 비트 h = 32 - 프리픽스   |   전체 주소 = 2^h   |   일반적인 호스트 수 = 2^h - 2', 'body'),
+              subnet_reference(), Spacer(1, 12),
               p('블록 크기 = 256 - 변화 옥텟의 마스크. 해당 IP가 들어가는 블록의 시작은 네트워크, 끝은 브로드캐스트입니다.', 'body'),
               table(['입력 / 마스크', '네트워크', '브로드캐스트', '사용 가능한 주소'],
                     [[x['input'] + '\n' + x['mask'], x['network'], x['broadcast'], x['usable']] for x in calc['subnetAddressExamples']], [128, 120, 120, WIDTH - 368]),
-              p('77/26: 블록 64 → 64~127 → 네트워크 .64, 브로드캐스트 .127. 9/22: 세 번째 옥텟 블록 4 → 8~11 → 네트워크 172.16.8.0, 브로드캐스트 172.16.11.255.', 'note'),
+              *subnet_steps(), Spacer(1, 9),
               p('같은 크기 2^n개로 분할: 기존 프리픽스에 n을 더합니다. /27을 2분할하면 /28, 블록 16주소, 일반 호스트 14개입니다.', 'body'),
               table(['10.20.4.64/27을 2분할', '브로드캐스트', '사용 가능 범위'], calc['splitSubnets'], [150, 130, WIDTH - 280]),
-              p('10.20.4.82는 둘째 블록 80~95에 포함됩니다. 정답: /28, 브로드캐스트 10.20.4.95.', 'body'),
+              Spacer(1, 7), p('10.20.4.82는 둘째 블록 80~95에 포함됩니다. 따라서 프리픽스는 /28, 브로드캐스트는 10.20.4.95입니다.', 'body'),
               p('주소 검산: 네트워크는 IP AND 마스크. 브로드캐스트는 호스트 비트를 모두 1로 합니다. /31 점대점 링크에는 일반적인 2^h-2 공식을 적용하지 않습니다.', 'note'),
               p('페이지 부재 예제 - 빈 프레임 3개, 참조 순서 1 2 3 1 4 2 5', 'card'),
               table(['방식 / 참조', '1', '2', '3', '1', '4', '2', '5'],
@@ -317,7 +330,7 @@ if args.atlas_output:
         for card in section['cards']:
             label_style = ParagraphStyle('subject-label', parent=styles['head'], textColor=color)
             flows = [Paragraph(html.escape(clean(section['title'])), label_style), p(card['title'], 'card')]
-            if card['title'] in ['응집도', '결합도', 'DB 설계 절차', 'OSI와 TCP/IP', '프리픽스 변환', '시간 지표 공식']:
+            if card.get('memory') and card['title'] in ['응집도', '결합도', 'DB 설계 절차', 'OSI와 TCP/IP', '프리픽스 변환', '시간 지표 공식']:
                 flows.append(p(card['memory'], 'memory'))
             flows.append(compact_terms(card['items'], color))
             if card.get('caution'):
@@ -347,9 +360,10 @@ if args.atlas_output:
     manifest['guides']['subnet-address'] = {**fragment([
         p('계산 예제 - 네트워크·브로드캐스트 주소', 'section'),
         p('호스트 비트 h = 32 - 프리픽스   |   전체 주소 = 2^h   |   일반적인 호스트 수 = 2^h - 2', 'body'),
+        subnet_reference(), Spacer(1, 8),
         p('블록 크기 = 256 - 변화 옥텟의 마스크. IP가 들어가는 블록의 시작은 네트워크, 끝은 브로드캐스트입니다.', 'body'),
         table(['입력 / 마스크', '네트워크', '브로드캐스트', '사용 가능한 주소'], [[x['input'] + '\n' + x['mask'], x['network'], x['broadcast'], x['usable']] for x in calc['subnetAddressExamples']], [128, 120, 120, WIDTH - 368]),
-        p('77/26: 블록 64 → 64~127 → 네트워크 .64, 브로드캐스트 .127. 9/22: 세 번째 옥텟 블록 4 → 8~11 → 네트워크 172.16.8.0, 브로드캐스트 172.16.11.255.', 'note'),
+        *subnet_steps(),
         p('주소 검산: 네트워크는 IP AND 마스크. 브로드캐스트는 호스트 비트를 모두 1로 합니다. /31 점대점 링크에는 일반적인 2^h-2 공식을 적용하지 않습니다.', 'note')], WIDTH), 'title': '계산 예제 - 네트워크·브로드캐스트 주소'}
     manifest['guides']['subnet-split'] = {**fragment([
         p('계산 예제 - 서브넷 분할', 'section'),

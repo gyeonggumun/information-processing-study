@@ -12,8 +12,8 @@ export function getSummaryPdfGuideIds(cardIds) {
   if (has('cpu-scheduling-calculation', [1, 2]) || (nonPreemptive && preemptive)) guides.push('cpu-all');
   else if (nonPreemptive) guides.push('cpu-nonpreemptive');
   else if (preemptive) guides.push('cpu-preemptive');
-  if (has('subnet-cidr-calculation', [1, 2, 4])) guides.push('subnet-address');
-  if (has('subnet-cidr-calculation', [5])) guides.push('subnet-split');
+  if (has('subnet-cidr-calculation', [1, 2, 4, 6])) guides.push('subnet-address');
+  if (has('subnet-cidr-calculation', [3, 5])) guides.push('subnet-split');
   if (has('page-replacement-calculation', [1, 2])) guides.push('page-replacement');
   return guides;
 }

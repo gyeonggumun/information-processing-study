@@ -20,6 +20,8 @@ assert.deepEqual(getSummaryPdfGuideIds(['subnet-cidr-calculation--g5-p1']), ['su
 const byId = new Map(cards.map((card) => [card.id, card]));
 const selectedIds = ['security-named-terms-and-authentication--g3-p1', 'relational-model-and-keys--g1-p1', 'database-fundamentals-and-models--g2-p1', 'cpu-scheduling-calculation--g4-p1'];
 const selected = selectedIds.map((id) => byId.get(id));
+const defaults = data.sections.flatMap(section => section.cards.map(card => byId.get(card.id)));
+assert.deepEqual(getSummaryPdfGuideIds(defaults.map(card => card.id)), ['cpu-all', 'subnet-address', 'subnet-split', 'page-replacement']);
 assert.deepEqual(selectSummaryPdfCards(selected, manifest).map((entry) => entry.title), [selectedIds[1], selectedIds[2], selectedIds[0], selectedIds[3]].map((id) => manifest.cards[id].title));
 const subjectOrder = [...new Set(cards.map(card => card.subject))];
 assert.equal(subjectOrder.length, 5);
@@ -37,7 +39,7 @@ cancelled.abort();
 await assert.rejects(composePersonalSummaryPdf(selected, manifest, atlas, { signal: cancelled.signal }), { name: 'AbortError' });
 await assert.rejects(generatePersonalSummaryPdf(selected, { fetchFn: async () => new Response('', { status: 503 }) }), /불러오지/);
 mkdirSync('output/pdf', { recursive: true });
-for (const [name, selection] of [['personal-summary-example', selected], ['personal-summary-all', cards], ['personal-summary-grouped', interleaved], ['personal-summary-minimal', [byId.get('relational-model-and-keys--g1-p1')]], ['personal-summary-preemptive', [byId.get('cpu-scheduling-calculation--g5-p1')]]]) {
+for (const [name, selection] of [['personal-summary-default', defaults], ['personal-summary-example', selected], ['personal-summary-all', cards], ['personal-summary-grouped', interleaved], ['personal-summary-minimal', [byId.get('relational-model-and-keys--g1-p1')]], ['personal-summary-preemptive', [byId.get('cpu-scheduling-calculation--g5-p1')]]]) {
   const bytes = await composePersonalSummaryPdf(selection, manifest, atlas);
   const pdf = await PDFDocument.load(bytes);
   assert(pdf.getPageCount() > 0);
