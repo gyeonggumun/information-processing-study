@@ -79,6 +79,74 @@ insert into public.unrelated values('exclude');
 """
 
 
+def check_account_lifecycle(sql):
+    # Load the application RPCs only in the disposable restored DB, without cron or HTTP.
+    def run(query):
+        return sql('recovered', query)
+
+    scheduled = migration('20261007063428')
+    inactivity = migration('20261008004418')
+    for name in ('restore_account_deletion', 'touch_account_activity',
+                 'claim_due_account_deletions', 'release_account_deletion_claim'):
+        for namespace in ('private', 'public'):
+            start = f'create or replace function {namespace}.{name}('
+            source = inactivity if start in inactivity else scheduled
+            run(source[source.index(start):].split('$$;', 1)[0] + '$$;')
+
+    user = '00000000-0000-0000-0000-000000000003'
+    pro = '00000000-0000-0000-0000-000000000002'
+    claim = 'select user_id from public.claim_due_account_deletions();'
+
+    def login(account):
+        return run(f"set drill.user_id='{account}'; select public.restore_account_deletion();")
+
+    def touch(account):
+        return run(f"set drill.user_id='{account}'; select public.touch_account_activity();")
+
+    # A pending withdrawal takes priority even over an old activity timestamp.
+    run(f"""update private.account_activity set last_active_at=now()-interval '91 days'
+            where user_id='{user}';
+            update public.profiles set deletion_requested_at=now()-interval '6 days 23 hours',
+                deletion_scheduled_for=now()+interval '1 hour' where user_id='{user}';""")
+    assert run(claim) == '' and touch(user) == 'f', '유예 중 삭제되거나 단순 활동으로 탈퇴 취소'
+    assert login(user) == 'restored' and login(user) == 'none', '유예 중 재접속 복구 실패'
+    assert run(f"""select deletion_requested_at is null and deletion_scheduled_for is null
+                   and last_active_at > now()-interval '1 minute'
+                   from public.profiles join private.account_activity using(user_id)
+                   where user_id='{user}';""") == 't', '탈퇴 취소 후 활동 시각 또는 예약 정보 오류'
+    assert touch(user) == 't' and run(claim) == '', '복구 계정이 삭제 대상으로 선택됨'
+    print('PASS: withdrawal grace period, login restoration and activity refresh')
+
+    run(f"""update public.profiles set deletion_requested_at=now()-interval '7 days',
+                deletion_scheduled_for=now() where user_id='{user}';""")
+    assert login(user) == 'expired' and touch(user) == 'f', '7일 만료 계정 재활성화'
+    assert run(claim) == user and run(claim) == '', '탈퇴 만료 대상 누락 또는 중복 처리'
+    run(f"select public.release_account_deletion_claim('{user}');")
+    assert run(claim) == user, '삭제 실패 후 재시도 불가'
+    run(f"""update private.account_activity set deletion_processing_at=now()-interval '31 minutes'
+            where user_id='{user}';""")
+    assert run(claim) == user, '중단된 삭제 작업 재시도 불가'
+    # Simulate Auth removing the claimed synthetic account. Never connect to Supabase Auth.
+    assert run(f"delete from auth.users where id='{user}' returning id;") == user
+    assert run('select count(*) from public.support_inquiries; select count(*) from public.practice_attempts; select count(*) from public.study_favorites;') == '0\n3\n4'
+    print('PASS: expired withdrawal, duplicate prevention, retry and account cascade')
+
+    run(f"""update private.account_activity set last_active_at=now()-interval '89 days 23 hours'
+            where user_id='{pro}';""")
+    assert run(claim) == '' and login(pro) == 'none', '90일 전 정상 계정 차단'
+    run(f"""update private.account_activity set last_active_at=now()-interval '90 days'
+            where user_id='{pro}';""")
+    assert touch(pro) == 'f' and login(pro) == 'inactive-expired', '90일 미접속 계정 재활성화'
+    assert run(claim) == pro and run(claim) == '', '미접속 삭제 대상 누락 또는 중복 처리'
+    assert run(f"delete from auth.users where id='{pro}' returning id;") == pro
+    assert run('select count(*) from private.account_app_roles; select count(*) from public.exam_summary_preferences;') == '0\n0'
+    assert run("""select count(*) from auth.users join auth.identities on id=user_id
+                  join private.account_activity using(user_id) join public.profiles using(user_id)
+                  join public.practice_attempts using(user_id) join public.study_favorites using(user_id)
+                  where email='owner@example.invalid';""") == '2', '다른 계정의 데이터 손실'
+    print('PASS: 90-day inactivity cutoff, Pro cleanup and active account preservation')
+
+
 def drill(folder, env):
     def sql(db, query):
         return subprocess.check_output(
@@ -114,9 +182,7 @@ def drill(folder, env):
         assert sql('recovered', f"set drill.user_id='00000000-0000-0000-0000-00000000000{n}'; select private.current_app_role();") == role
     restored_seconds = monotonic() - started
     print(f'PASS: {len(TABLES)} tables, roles, sessions excluded. Backup {backup_seconds:.3f}s, restore + checks {restored_seconds:.3f}s, {archive.stat().st_size} bytes')
-    # Only synthetic rows in this disposable database are removed.
-    sql('recovered', "delete from auth.users where email='user@example.invalid';")
-    assert sql('recovered', 'select count(*) from public.support_inquiries; select count(*) from public.practice_attempts; select count(*) from public.study_favorites;') == '0\n3\n4'
+    check_account_lifecycle(sql)
     assert snapshot('source') == before
     try:
         export_data(folder, recipient, {**env, 'PGDATABASE': 'missing_database'})
