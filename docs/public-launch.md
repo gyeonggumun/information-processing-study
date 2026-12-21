@@ -92,4 +92,20 @@
 2. 접근이 제한된 별도 환경에서 복구한다. 스키마뿐 아니라 로그인 계정·학습 기록 연결, 즐겨찾기, 권한과 예약 작업도 확인한다. 실제 사용자의 자료가 필요하지 않은 복구 연습에는 합성 데이터를 사용한다.
 3. 최근 정상 백업 시각, 복구 결과, 실제 소요 시간을 기록한다. 복구 과정에서 탈퇴·삭제된 계정이 되살아나지 않도록 복원 시점 이후에 확정된 삭제를 다시 반영한다.
 
+## 6. 사용량과 예약 작업 점검
+
+1. Vercel 팀의 **Usage**에서 최근 30일의 전송량과 요청 수를 확인한다. Supabase 조직의 **Usage**에서는 현재 주기의 DB 크기, 네트워크 전송량, Edge Functions 호출 수를 확인한다. 팀·조직 합계와 개별 프로젝트 수치를 구분하고, 운영 메일에서 한도·중지·결제 안내도 확인한다.
+2. 운영 프로젝트의 Supabase SQL Editor에서 [읽기 전용 점검 SQL](../scripts/check-database-usage.sql)을 실행한다. 점검 시각과 집계 수치만 운영 기록에 남긴다.
+3. 아래 기준으로 이상이 있는 항목을 확인한다. 자동 결제 변경이나 로그 삭제는 이 점검에 포함되지 않는다.
+
+| 확인할 값 | 해석과 후속 조치 |
+| --- | --- |
+| `database_size`, `cron_history_size` | 현재 DB 크기와 그중 전체 예약 실행 이력 및 인덱스가 차지하는 용량이다. 대시보드의 주기 내 최대 사용량과 다를 수 있다. |
+| `job_state`, `last_success` | 계정 정리 작업이 없으면 `missing`, 꺼졌으면 `disabled`, 최근 15분간 성공이 없으면 `stale`이다. Cron에서 등록 상태와 5분 주기를 확인한다. |
+| `succeeded_24h`, `failed_24h` | 5분마다 실행하면 하루 약 288회다. 실패나 누락이 있으면 해당 시각의 Cron과 Edge Functions 로그를 함께 확인한다. 예약 실행 성공만으로 계정 처리 결과를 판단할 수 없다. |
+| `responses_6h`, `http_errors_6h` | 최근 6시간 동안 pg_net에 남은 프로젝트 전체 응답과 오류 수다. 오류가 있거나 응답이 없으면 함수 호출 기록도 확인한다. |
+| `succeeded_over_30d` | 계정 정리 작업에서 종료 후 30일이 지난 성공 기록 수다. [pg_cron 실행 이력](https://github.com/citusdata/pg_cron#reviewing-the-cronjob_run_details-table)이 계속 쌓이면 보관 기간과 정리 대상을 검토한다. |
+
+요금제 기준은 [Vercel Hobby](https://vercel.com/docs/plans/hobby)와 [Supabase 요금제](https://supabase.com/pricing)에서 확인한다.
+
 참고 자료 [Vercel 배포 환경](https://vercel.com/docs/deployments/environments) · [Vercel 롤백](https://vercel.com/docs/instant-rollback) · [Supabase 백업](https://supabase.com/docs/guides/platform/backups) · [Google OAuth 앱 브랜딩](https://support.google.com/cloud/answer/15549049)
