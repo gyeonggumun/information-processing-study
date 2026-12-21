@@ -34,6 +34,30 @@
 
 ## 4. 배포와 장애 대응
 
+### 배포 확인
+
+1. `npm run build`는 권한, 동시 로그인, 미사용 세션, 풀이 기록, 문의, PDF 및 SQL 자료 검사를 먼저 실행한다. 운영 빌드는 Supabase 주소가 HTTPS인지, 공개 키가 비어 있거나 `sb_secret_`으로 시작하지 않는지도 확인한다. 실제 로그인과 키 유효성은 별도로 확인한다.
+2. `codex/**`와 `main` 푸시 시 [배포 화면 점검](https://github.com/gyeonggumun/information-processing-study/actions/workflows/check-deployment.yml)이 테스트 설정으로 빌드한다. Chrome에서 홈·로그인·로그인 도움말·개인정보처리방침·이용약관을 열고 비로그인 상태로 학습·기출·C·복원·관리 주소에 접근하면 로그인 화면으로 이동하는지 검사한다. 스크립트 차단과 복구 시험은 로컬 빌드에서만 수행한다.
+3. `main` 푸시에서는 운영 홈의 `app-revision`과 Git 커밋이 일치할 때까지 최대 약 4분 기다린 후 10개 경로를 운영 도메인에서 다시 확인한다. Vercel의 Git 연동이 배포를 담당하며 Actions 실패만으로 자동 롤백되지는 않는다. 인증·제출·회원 데이터 쓰기는 수행하지 않는다.
+4. 현재 서비스만 재검사하려면 Actions에서 **Run workflow → main**을 선택한다. 로컬에서는 Chrome이 설치된 환경에서 `npm run verify:production`을 실행한다. 수동 검사는 롤백 상태에서도 동작하도록 최신 커밋 일치를 요구하지 않는다. 예약 감시와 외부 알림 발송은 설정하지 않았다.
+
+### 장애 판단과 복구
+
+| 증상 | 먼저 확인할 곳 | 대응 |
+| --- | --- | --- |
+| 빌드 중단 | [Vercel 배포 목록](https://vercel.com/gyeonggumuns-projects/information-processing-study/deployments)의 해당 커밋 빌드 로그 | 실패한 검사나 환경 설정을 수정하고 다시 배포한다. 기존 운영 화면이 정상인지 수동 확인한다. |
+| 커밋 확인 시간 초과 | 배포 상태, 운영 도메인 연결, `VERCEL_GIT_COMMIT_SHA` 제공 여부 | 이전 배포 유지·빌드 지연·롤백 상태를 구분하고 대상 배포가 준비된 뒤 재검사한다. |
+| 공개 화면 오류 또는 로그인 보호 실패 | 실패 경로, 운영 주소의 재현 여부와 직전 정상 배포 | 새 배포에서 발생한 장애라면 아래 롤백 절차를 따른다. |
+| 화면은 정상이나 로그인·기록 저장 실패 | Google 로그인 설정, Supabase Auth·DB 로그 | 실제 계정으로 재현 범위를 확인한다. 프런트엔드 롤백은 DB 변경을 되돌리지 않는다. |
+
+**운영 롤백 절차**
+
+1. 발생 시각, 영향 경로, 실패한 커밋, 마지막 정상 커밋 및 Vercel 배포 링크를 기록한다. 변경 전 기준은 [a7e097b](https://github.com/gyeonggumun/information-processing-study/commit/a7e097b5ebe0017b4b90e1134d9cce74683fa53f)와 [해당 배포](https://vercel.com/gyeonggumuns-projects/information-processing-study/Dq7uAzLF3kL6Y9FEqcEWFDNqtmQr)다. 실제 복구 시점에는 최신 정상 배포를 다시 확인한다.
+2. 운영 DB와 호환되는 정상 배포를 확인한 후 Vercel 프로젝트의 **Instant Rollback**에서 대상과 도메인을 검토하고 복구한다. Hobby에서는 직전 운영 배포로만 돌아갈 수 있다.
+3. 수동 화면 검사와 장애가 발생했던 기능을 확인한다. 롤백 후에는 운영 도메인의 자동 연결이 꺼진다. 수정한 배포를 확인하고 **Promote to Production**으로 다시 연결한 뒤 운영 검사를 반복한다. [Vercel 롤백 공식 안내](https://vercel.com/docs/instant-rollback)를 참고한다.
+
+### 운영 원칙
+
 - 기능 브랜치의 Vercel Preview에서 빌드 결과와 화면을 확인한 뒤 `main`에 합친다. Preview에서는 테스트용 Supabase를 사용한다. 테스트 프로젝트가 준비되기 전에는 공개 화면 위주로 확인하고 운영 데이터 삭제·테스트 문의 등록은 피한다.
 - 운영 반영 후 홈, 로그인, 정책 링크를 확인하고 정상 배포의 커밋과 Vercel 배포를 기록한다. 화면 장애 시 Vercel의 운영 롤백을 사용한다. DB 변경이 섞인 배포는 스키마 호환성을 함께 확인한다.
 - 로그인 장애는 Google Audience와 Supabase Auth 로그, 저장 장애는 Supabase 로그와 운영 화면, 문의는 관리자 문의함에서 확인한다. 브라우저 로그나 장애 보고서에 인증 토큰과 개인정보를 남기지 않는다.

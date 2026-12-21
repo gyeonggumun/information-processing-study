@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/validate-summary-pdf-assets.mjs && node scripts/validate-sql-solution-tables.mjs",
+    "prebuild": "npm run verify:release && node scripts/validate-summary-pdf-assets.mjs && node scripts/validate-sql-solution-tables.mjs",
+    "verify:release": "node scripts/verify-app-roles.mjs && node scripts/verify-single-session.mjs && node scripts/verify-idle-session.mjs && node scripts/verify-practice-history.mjs && node scripts/verify-support-inquiries.mjs",
     "build": "vite build",
     "preview": "vite preview",
+    "verify:build": "node scripts/check-deployment.mjs --local",
+    "verify:production": "node scripts/check-deployment.mjs",
     "lint": "oxlint",
     "pdf:summary": "node scripts/build-exam-summary-pdf.mjs",
     "verify:c": "node scripts/verify-c-questions.mjs",
@@ -59,6 +62,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^6.0.4",
     "oxlint": "^1.75.0",
+    "playwright-core": "1.66.1",
     "vite": "^8.2.0"
   }
 }
