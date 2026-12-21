@@ -1,0 +1,44 @@
+name: 배포 화면 점검
+
+on:
+  push:
+    branches: [main, 'codex/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-deployment-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: 테스트 설정으로 빌드
+        if: github.event_name == 'push'
+        env:
+          VITE_SUPABASE_URL: https://example.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+        run: npm run build
+      - name: 빌드 결과에서 공개 화면과 로그인 보호 확인
+        if: github.event_name == 'push'
+        env:
+          EXPECTED_REVISION: ${{ github.sha }}
+        run: npm run verify:build
+      - name: 운영 도메인의 새 커밋과 실제 화면 확인
+        if: github.ref == 'refs/heads/main'
+        env:
+          EXPECTED_REVISION: ${{ github.event_name == 'push' && github.sha || '' }}
+        run: npm run verify:production
