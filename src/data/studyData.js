@@ -13,6 +13,7 @@ import {
   additionalSystemsReinforcements,
 } from './reinforcementMaterials';
 import { refreshedWrittenQuestions, refreshedPreviousWrittenQuestions } from './practicalRefreshWritten';
+import { curateWritten } from './studyPractice';
 import { splitStudyMaterials } from './splitStudyMaterials';
 import { supplementStudyMaterials } from './supplementStudyMaterials';
 import { pastExamStudyMaterials } from './pastExamStudyMaterials';
@@ -162,10 +163,12 @@ export const samplePracticeQuestions = [
   { id: 'demo-12', year: 2024, round: 1, number: 15, category: 'SQL', type: '객관식', title: 'HAVING 절', prompt: 'GROUP BY로 그룹화한 결과에 조건을 적용할 때 사용하는 절은 무엇인가요?', choices: ['WHERE', 'ORDER BY', 'HAVING', 'DISTINCT'], answer: 2, explanation: 'HAVING 절은 GROUP BY로 생성된 그룹에 조건을 적용할 때 사용합니다.' },
 ];
 
-export const practiceQuestions = refreshedWrittenQuestions;
+export const { current: practiceQuestions, archive: previousWritten } = curateWritten(
+  refreshedWrittenQuestions, refreshedPreviousWrittenQuestions,
+);
 // 구버전 ID는 과거 풀이·오답 복습용으로만 유지하고 일반 랜덤 출제에는 포함하지 않습니다.
 export const previousQuestions = {
-  exam: refreshedPreviousWrittenQuestions, ...refreshedPreviousCodeQuestions,
+  exam: previousWritten, ...refreshedPreviousCodeQuestions,
 };
 
 export const codeQuestions = refreshedCodeQuestions;
