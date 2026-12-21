@@ -46,7 +46,22 @@ await build({
   }], output: { file: output, format: 'esm' },
 });
 const fixture = await import(pathToFileURL(output).href);
-const { availableSummaryCards, availableSummaryOrder, defaultSummaryOrder, summaryCardByKey, renderStudy } = fixture;
+const { availableSummaryCards, availableSummaryOrder, defaultSummaryOrder, previousSummaryOrder, summaryCardByKey, renderStudy } = fixture;
+assert.equal(defaultSummaryOrder.length, 48);
+assert.equal(previousSummaryOrder.length, 116);
+const retired = previousSummaryOrder.find(key => !defaultSummaryOrder.includes(key));
+const kept = previousSummaryOrder.find(key => defaultSummaryOrder.includes(key));
+const extra = availableSummaryOrder.find(key => !previousSummaryOrder.includes(key) && !defaultSummaryOrder.includes(key));
+const migrate = saved => normalizeSummaryPreferences(saved, defaultSummaryOrder, availableSummaryOrder, previousSummaryOrder);
+const oldOrder = [extra, ...previousSummaryOrder.toReversed()];
+const migrated = migrate({ card_order: oldOrder, hidden_card_ids: [kept] });
+assert.deepEqual(migrated.cardOrder.slice(0, oldOrder.length), oldOrder);
+assert(migrated.hiddenCardIds.includes(kept) && migrated.hiddenCardIds.includes(retired));
+assert(!migrated.hiddenCardIds.includes(extra));
+assert.deepEqual(new Set(migrated.cardOrder.filter(key => !migrated.hiddenCardIds.includes(key))),
+  new Set([extra, ...defaultSummaryOrder.filter(key => key !== kept)]));
+const restored = addSummaryCard(migrated, retired, availableSummaryOrder);
+assert.deepEqual(migrate({card_order: restored.cardOrder, hidden_card_ids: restored.hiddenCardIds}), restored);
 assert.equal(availableSummaryOrder.length, new Set(availableSummaryOrder).size);
 assert(availableSummaryOrder.length > defaultSummaryOrder.length && availableSummaryOrder.length <= 512);
 assert(availableSummaryCards.every(({material}) => material.kind === '세부 학습' && material.detail));
@@ -66,6 +81,11 @@ assert.equal(reloaded.cardOrder.at(-1), customKey);
 assert.equal(addSummaryCard(reloaded, customKey, availableSummaryOrder), reloaded);
 assert(summaryCardByKey.has(customKey), '실기 요약 조회 맵에서 추가 카드 유지');
 const { manifest } = await validateSummaryPdfAssets();
+for (const key of defaultSummaryOrder) {
+  const { material } = summaryCardByKey.get(key);
+  assert(material.review.length >= 2 && material.review.length <= 4);
+  assert.deepEqual(JSON.parse(manifest.cards[material.id].signature).items, material.review);
+}
 const { subject, material } = summaryCardByKey.get(customKey);
 const entry = manifest.cards[material.id];
 assert.equal(entry.subject, subject.short);

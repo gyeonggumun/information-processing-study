@@ -12,13 +12,14 @@ await build({
   plugins: [{ name: 'verification-entry', resolveId: (id) => id === 'study-supplement-check-entry' ? '\0study-supplement-check-entry' : null,
     load: (id) => id === '\0study-supplement-check-entry' ? `
       export { subjects } from ${modulePath('src/data/studyData.js')};
-      export { examSummaryCardIds } from ${modulePath('src/data/examSummaryCards.js')};
+      export { examSummaryCardIds, previousSummaryCardIds } from ${modulePath('src/data/examSummaryCards.js')};
+      export { lessonById } from ${modulePath('src/data/practicalStudy.js')};
       export { supplementStudyMaterials, supplementSummaryCardIds } from ${modulePath('src/data/supplementStudyMaterials.js')};
       export { normalizeSummaryPreferences } from ${modulePath('src/lib/examSummaryPreferences.js')};
     ` : null }],
   output: { file: output, format: 'esm' },
 });
-const { subjects, examSummaryCardIds, supplementStudyMaterials, supplementSummaryCardIds, normalizeSummaryPreferences } = await import(pathToFileURL(output).href);
+const { subjects, examSummaryCardIds, previousSummaryCardIds, lessonById, supplementStudyMaterials, supplementSummaryCardIds, normalizeSummaryPreferences } = await import(pathToFileURL(output).href);
 const ids = new Set();
 const allPatterns = [];
 let added = 0;
@@ -43,16 +44,17 @@ for (const subject of subjects) {
       assert.equal(new Set(group.patterns.map(([name]) => name)).size, group.patterns.length);
       for (const pattern of group.patterns) assert(pattern.length === 4 && pattern.every((text) => typeof text === 'string' && text.trim().length >= 5), `설명·예시 누락: ${id}`);
       assert.equal(card.detail.visual.items.length, group.patterns.length, `도식 누락: ${id}`);
-      assert.equal(examSummaryCardIds[subject.id].includes(id), group.practical === true, `요약 선정 불일치: ${id}`);
+      assert.equal(previousSummaryCardIds[subject.id].includes(id), group.practical === true, `이전 기본 목록 불일치: ${id}`);
       subjectCards++;
     });
   }
   const selection = supplementSummaryCardIds[subject.id];
   assert.equal(new Set(examSummaryCardIds[subject.id]).size, examSummaryCardIds[subject.id].length);
+  assert(examSummaryCardIds[subject.id].every(id => lessonById.has(id)), '학습하기에 없는 기본 카드');
   assert(examSummaryCardIds[subject.id].every((id) => subject.materials.some((card) => card.id === id && card.kind === '세부 학습')));
   added += subjectCards;
   selected += selection.length;
-  console.log(`${subject.short}: 보강 세부 ${subjectCards}개 / 실기 요약 선정 ${selection.length}개`);
+  console.log(`${subject.short}: 보강 세부 ${subjectCards}개 / 시험 직전 선정 ${examSummaryCardIds[subject.id].length}개`);
 }
 
 assert(added >= 55 && selected >= 36);
@@ -76,4 +78,4 @@ const normalized = normalizeSummaryPreferences(saved, defaultOrder);
 assert.deepEqual(normalized.cardOrder.slice(0, 2), savedOrder);
 assert.deepEqual(normalized.hiddenCardIds, saved.hidden_card_ids);
 assert.equal(normalized.cardOrder.length, defaultOrder.length);
-console.log(`PASS: 보강 ${added}개·요약 신규 ${selected}개, 설명·예시·도식·참조·오개념 교정·계산·개인 설정 유지`);
+console.log(`PASS: 보강 ${added}개·시험 직전 ${defaultOrder.length}개, 설명·예시·도식·참조·오개념 교정·계산·개인 설정 유지`);
