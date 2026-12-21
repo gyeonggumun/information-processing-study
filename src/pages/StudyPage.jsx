@@ -6,6 +6,8 @@ import StudyConceptTable from '../components/StudyConceptTable';
 import ReadingText from '../components/ReadingText';
 import CalculationGuide, { hasCalculationGuide } from '../components/CalculationGuide';
 import { subjects } from '../data/studyData';
+import { practicalStudy } from '../data/practicalStudy';
+import { studyCards, studyLesson } from '../lib/practicalStudy';
 import { studyComparisonNotes } from '../data/studyComparisonNotes';
 import { studyUnderstandingNotes } from '../data/studyUnderstandingNotes';
 import { buildConceptSections } from '../lib/studyConceptTable';
@@ -22,10 +24,13 @@ export default function StudyPage() {
   const subject = subjects.find((item) => item.id === subjectId);
   if (!subject) return <SubjectOverview />;
 
-  return <SubjectLibrary subject={subject} />;
+  return <SubjectLibrary key={subject.id} subject={subject} />;
 }
 
 function SubjectLibrary({ subject }) {
+  const [filter, setFilter] = useState('전체');
+  const cards = studyCards(subject, filter);
+  const filters = ['전체', '반복 출제', ...practicalStudy[subject.id].map(section => section.topic)];
   const { selectedMaterialId, studyView, openStudyModal, closeStudyModal } = useStudyModal();
   const { error, pendingMaterialId, isFavorite, toggleFavorite } = useFavorites();
   const { user, appRole } = useAuth();
@@ -45,18 +50,24 @@ function SubjectLibrary({ subject }) {
   return (
     <div className="subpage">
       <div className="subpage-header"><div><p className="eyebrow">SUBJECT STUDY</p><h1>{subject.short}</h1><p>{subject.description}</p></div></div>
-      <div className="material-library-heading"><div><p className="section-kicker">STUDY LIBRARY</p><h2>과목 정리 자료</h2><p>카드에서 빠른 요약 또는 상세 정리를 선택해 원하는 깊이로 공부하세요.</p></div><span><FileText size={16} /> {subject.materials.length}개 자료</span></div>
+      <div className="material-library-heading">
+        <div><h2>실기 핵심 학습</h2><p>2023~2026년 복원 12회분에서 문항마다 대표 주제를 하나씩 골랐습니다. 두 회차 이상에 연결된 카드는 ‘반복 출제’에서 모아 볼 수 있습니다.</p></div>
+        <span aria-live="polite"><FileText size={16} /> {cards.length}개 자료</span>
+      </div>
+      <div className="study-topic-filters" role="group" aria-label="학습 주제 선택">
+        {filters.map(topic => <button type="button" key={topic} aria-pressed={filter === topic} onClick={() => setFilter(topic)}>{topic}</button>)}
+      </div>
       {error && <p className="save-error" role="alert">{error}</p>}
       {canManageSummary && <p className="practice-history-link">세부 학습 카드의 추가 버튼으로 내 목록을 구성하세요. <Link to="/exam-summary">내 실기 요약 보기</Link></p>}
       {canManageSummary && summary.error && <p className="save-error" role="alert">{summary.error} <button type="button" className="row-action" disabled={summary.isSaving} onClick={summary.reload}>다시 불러오기</button></p>}
       {canManageSummary && <p className="exam-summary-save-status" role="status">{summary.isSaving ? '실기 요약에 저장하고 있습니다…' : summary.saved ? '내 실기 요약에 추가했습니다.' : ''}</p>}
       <div className="material-grid">
-        {subject.materials.map((material, index) => {
+        {cards.map((material, index) => {
           const key = `${subject.id}:${material.id}`;
           const isAdded = summary.hasLoaded && visibleSummaryKeys.has(key);
           return (
           <article className={`material-card study-library-card${material.studyRole === 'overview' ? ' overview' : ''}${selectedMaterial?.id === material.id ? ' selected' : ''}`} key={material.id}>
-            <span className={`material-number ${subject.color}`}>{String(index + 1).padStart(2, '0')}</span><div><div className="material-card-heading"><span className="material-kind">{material.kind}</span><button type="button" className={`favorite-button${isFavorite(material.id) ? ' active' : ''}`} onClick={() => toggleFavorite({ subjectId: subject.id, materialId: material.id })} disabled={pendingMaterialId === material.id} aria-label={`${material.title} ${isFavorite(material.id) ? '즐겨찾기 해제' : '즐겨찾기 추가'}`} aria-pressed={isFavorite(material.id)}><Star size={17} /></button></div><h2>{material.title}</h2><p>{material.description}</p>{material.detail && <div className="material-card-actions"><button type="button" className={selectedMaterial?.id === material.id && studyView === 'summary' ? 'active' : ''} onClick={() => openStudyModal(material.id, 'summary')} aria-pressed={selectedMaterial?.id === material.id && studyView === 'summary'}>빠른 요약</button><button type="button" className={selectedMaterial?.id === material.id && studyView === 'detail' ? 'active' : ''} onClick={() => openStudyModal(material.id, 'detail')} aria-pressed={selectedMaterial?.id === material.id && studyView === 'detail'}>상세 정리</button></div>}</div>
+            <span className={`material-number ${subject.color}`}>{String(index + 1).padStart(2, '0')}</span><div><div className="material-card-heading"><span className="material-kind">{material.topic} · {material.roundCount ? '복원 ' + material.roundCount + '개 회차' : '기초 개념'}</span><button type="button" className={`favorite-button${isFavorite(material.id) ? ' active' : ''}`} onClick={() => toggleFavorite({ subjectId: subject.id, materialId: material.id })} disabled={pendingMaterialId === material.id} aria-label={`${material.title} ${isFavorite(material.id) ? '즐겨찾기 해제' : '즐겨찾기 추가'}`} aria-pressed={isFavorite(material.id)}><Star size={17} /></button></div><h2>{material.title}</h2><p>{material.description}</p>{material.detail && <div className="material-card-actions"><button type="button" className={selectedMaterial?.id === material.id && studyView === 'summary' ? 'active' : ''} onClick={() => openStudyModal(material.id, 'summary')} aria-pressed={selectedMaterial?.id === material.id && studyView === 'summary'}>빠른 요약</button><button type="button" className={selectedMaterial?.id === material.id && studyView === 'detail' ? 'active' : ''} onClick={() => openStudyModal(material.id, 'detail')} aria-pressed={selectedMaterial?.id === material.id && studyView === 'detail'}>상세 정리</button></div>}</div>
             {canManageSummary && summaryCardByKey.has(key) && <button type="button" className={`summary-add-button${isAdded ? ' added' : ''}`} disabled={!summary.canEdit || isAdded} onClick={() => addMaterialToSummary(material)} aria-label={`${material.title} ${isAdded ? '실기 요약에 추가됨' : '실기 요약에 추가'}`}>
               {isAdded ? <CheckCircle2 size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}{isAdded ? '실기 요약에 추가됨' : summary.isLoading ? '요약 목록 확인 중…' : '실기 요약에 추가'}
             </button>}
@@ -64,7 +75,7 @@ function SubjectLibrary({ subject }) {
           );
         })}
       </div>
-      {selectedMaterial && studyView && <MaterialStudyModal material={selectedMaterial} studyView={studyView} onClose={closeStudyModal} />}
+      {selectedMaterial && studyView && <MaterialStudyModal material={studyLesson(selectedMaterial)} studyView={studyView} onClose={closeStudyModal} />}
       <div className="notice-panel"><BookOpenCheck size={19} /><span>먼저 빠른 요약으로 개념을 훑고, 상세 정리에서 예시와 도식을 확인하세요.</span></div>
     </div>
   );
@@ -84,6 +95,14 @@ export function MaterialStudyModal({ material, studyView, onClose }) {
       <article className="study-modal" role="dialog" aria-modal="true" aria-label={`${material.title} ${viewLabel}`}>
         <button type="button" className="study-modal-close" onClick={onClose} aria-label="학습 자료 닫기"><X size={19} /></button>
         <div className="material-detail-heading"><div><span className="material-kind">{viewLabel} · {material.kind}</span><h2>{material.title}</h2><p>{material.description}</p></div><FileText size={24} /></div>
+        {material.references?.length > 0 && <details className="study-references">
+          <summary>관련 복원 문항 {material.references.length}개</summary>
+          <ul>{material.references.map(reference => {
+            const [year, round, number] = reference.split(/[-.]/);
+            return <li key={reference}>{year}년 {round}회 {number}번</li>;
+          })}</ul>
+          <p>복원 자료에 따라 문항 번호와 순서가 다를 수 있습니다.</p>
+        </details>}
         {material.detail && <><div className="key-point-list">{material.points.map((point) => <div key={point}><CheckCircle2 size={16} /><span>{point}</span></div>)}</div>{studyView === 'detail' ? <MaterialStudyGuide detail={material.detail} materialId={material.id} showAllGroups={material.studyRole === 'overview'} /> : <MaterialQuickSummary detail={material.detail} materialId={material.id} title={material.title} showAllGroups={material.studyRole === 'overview'} />}</>}
       </article>
     </div>
@@ -152,5 +171,5 @@ function SubjectEmptyState({ subject }) {
 }
 
 function SubjectOverview() {
-  return <div className="subpage"><div className="subpage-header"><div><p className="eyebrow">SUBJECT ROADMAP</p><h1>5과목 학습 자료</h1><p>과목별 핵심 요약, 비교 노트, 암기 카드를 모아 학습합니다.</p></div></div><div className="overview-grid">{subjects.map((subject) => <Link to={`/study/${subject.id}`} className="overview-card" key={subject.id}><span className={`subject-badge ${subject.color}`}><SubjectIcon subjectId={subject.id} /></span><h2>{subject.short}</h2><p>{subject.description}</p><strong>{subject.materials.length ? `${subject.materials.length}개 자료` : '자료 준비 중'}</strong></Link>)}</div></div>;
+  return <div className="subpage"><div className="subpage-header"><div><p className="eyebrow">SUBJECT ROADMAP</p><h1>5과목 학습 자료</h1><p>기출에서 반복된 주제와 풀이에 필요한 기초를 과목별로 정리했습니다.</p></div></div><div className="overview-grid">{subjects.map((subject) => <Link to={`/study/${subject.id}`} className="overview-card" key={subject.id}><span className={`subject-badge ${subject.color}`}><SubjectIcon subjectId={subject.id} /></span><h2>{subject.short}</h2><p>{subject.description}</p><strong>{`핵심 카드 ${studyCards(subject).length}개`}</strong></Link>)}</div></div>;
 }

@@ -49,6 +49,38 @@ try {
     for (const language of ['C', 'Java', 'Python', 'SQL']) assert(html.includes(`/code/${language}`), `${path}: 언어 하위 링크 유지`);
   }
   const { subjects } = await server.ssrLoadModule('/src/data/studyData.js');
+  const { practicalStudy } = await server.ssrLoadModule('/src/data/practicalStudy.js');
+  const { studyCards, studyLesson } = await server.ssrLoadModule('/src/lib/practicalStudy.js');
+  const { MaterialStudyModal } = await server.ssrLoadModule('/src/pages/StudyPage.jsx');
+  const { restoredExamQuestions } = await server.ssrLoadModule('/src/data/restoredExams.js');
+  const references = [];
+  const ids = new Set();
+  for (const subject of subjects) {
+    const cards = studyCards(subject);
+    const repeats = studyCards(subject, '반복 출제');
+    assert(repeats.length && repeats.every((card, i) => card.roundCount >= 2
+      && (!i || card.roundCount <= repeats[i - 1].roundCount)));
+    const sections = practicalStudy[subject.id].flatMap(({ topic }) => studyCards(subject, topic));
+    assert.deepEqual(sections.map(card => card.id), cards.map(card => card.id));
+    for (const card of cards) {
+      assert.equal(card.kind, '세부 학습', card.id);
+      assert(!ids.has(card.id), card.id);
+      ids.add(card.id);
+      references.push(...card.references);
+      const lesson = studyLesson(card);
+      assert(lesson.points.length && lesson.detail.groups.length === 1, card.id);
+      for (const studyView of ['summary', 'detail']) {
+        const html = renderToStaticMarkup(createElement(MaterialStudyModal, { material: lesson, studyView }));
+        assert(html.includes(studyView === 'summary' ? 'quick-summary-patterns' : 'study-concept-table'), card.id);
+        assert.equal(html.includes('관련 복원 문항'), card.references.length > 0, card.id);
+      }
+    }
+  }
+  const expected = restoredExamQuestions.map(q => `${q.examId}.${q.number}`);
+  // 사이트 복원 목록에 아직 없는 2026년 3회는 외부 복원 자료의 순서로 연결한다.
+  if (!expected.includes('2026-3.1')) expected.push(...Array.from({ length: 20 }, (_, i) => `2026-3.${i + 1}`));
+  assert.deepEqual(references.sort(), expected.sort(), '문항별 대표 주제 중복 또는 누락');
+  console.log(`PASS: 복원 ${references.length}문항, 학습 ${ids.size}장의 빠른 요약·상세 정리 및 주제 필터`);
   const material = subjects[0].materials.find(item => item.studyRole !== 'overview');
   for (const [path, name] of pages.filter(([path, name]) => ['FavoritesPage', 'ExamSummaryPage'].includes(name) || name === 'StudyPage' && path === '/study/software-design')) {
     const { default: Page } = await server.ssrLoadModule(`/src/pages/${name}.jsx`);
