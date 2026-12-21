@@ -12,6 +12,14 @@ with job_history as (
   left join cron.job_run_details d on d.jobid = j.jobid
   where j.jobname = 'process-account-deletions' and j.database = current_database()
   group by j.jobid, j.active, j.schedule
+), retention as (
+  select j.active, j.schedule,
+         max(d.end_time) filter (where d.status = 'succeeded') as last_success,
+         max(d.end_time) filter (where d.status = 'failed') as last_failure
+  from cron.job j
+  left join cron.job_run_details d on d.jobid = j.jobid
+  where j.jobname = 'prune-study-cron-success-logs' and j.database = current_database()
+  group by j.jobid, j.active, j.schedule
 ), http as (
   -- pg_net에 남은 프로젝트 전체 응답이다. 예약 작업과 1:1로 대응하지 않는다.
   select count(*) as responses_6h,
@@ -28,5 +36,7 @@ select now() as checked_at,
             when j.last_success is null or j.last_success < now() - interval '15 minutes' then 'stale'
             else 'recent' end as job_state,
        j.schedule, j.last_success, j.succeeded_24h, j.failed_24h, j.succeeded_over_30d,
+       r.active as retention_active, r.schedule as retention_schedule,
+       r.last_success as retention_last_success, r.last_failure as retention_last_failure,
        http.responses_6h, http.http_errors_6h
-from http left join job_history j on true;
+from http left join job_history j on true left join retention r on true;
