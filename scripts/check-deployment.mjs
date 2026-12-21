@@ -57,6 +57,16 @@ async function checkScreens(browser) {
     assert.equal(errors.size, 0, [...errors].join(', '));
   }
   console.log(`PASS: ${screens.length}개 경로 · 비로그인 화면 및 접근 제한 확인`);
+  if (local) {
+    // 배포 전 검사에서만 첫 JS 파일을 차단해 React 시작 전의 장애를 재현한다.
+    await page.route('**/*.js', route => route.abort());
+    await page.goto('/');
+    await page.getByRole('link', { name: '홈 다시 열기' }).waitFor({ state: 'visible' });
+    await page.unroute('**/*.js');
+    await page.getByRole('link', { name: '홈 다시 열기' }).click();
+    await page.getByRole('heading', { name: /문제 풀이로 확인하세요/ }).waitFor();
+    console.log('PASS: 초기 스크립트 수신 실패 안내와 홈 복귀');
+  }
 }
 
 let server;

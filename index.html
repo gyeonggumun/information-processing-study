@@ -8,9 +8,19 @@
     <meta name="google-site-verification" content="MIXaNtG0G4_fmiTR_18Mi9OvE4qtZuBx3OKI87lZnxs" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>정처기학습 플랫폼 | 정보처리기사 실기 학습</title>
+    <style>
+      .startup-help { max-width: 30rem; margin: 15vh auto; padding: 0 24px; color: #16263b; font: 1rem/1.7 system-ui, sans-serif; word-break: keep-all; animation: show-help 6s step-end; }
+      @keyframes show-help { from { visibility: hidden; } to { visibility: visible; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="startup-help" role="status">
+        <h1>화면이 열리지 않나요?</h1>
+        <p>인터넷 연결과 브라우저의 자바스크립트 설정을 확인한 뒤 다시 열어 주세요.</p>
+        <a href="/">홈 다시 열기</a> · <a href="/login-help">로그인 도움말</a>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
