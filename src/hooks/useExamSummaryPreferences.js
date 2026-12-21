@@ -14,7 +14,7 @@ function legacyOrder(userId) {
   }
 }
 
-export function useExamSummaryPreferences(userId, defaultOrder, availableOrder = defaultOrder) {
+export function useExamSummaryPreferences(userId, defaultOrder, availableOrder = defaultOrder, previousDefaults) {
   const [state, setState] = useState({ userId: null, status: 'loading', preferences: normalizeSummaryPreferences(null, defaultOrder, availableOrder), error: '', saved: false });
   const [isSaving, setIsSaving] = useState(false);
   const [reloadVersion, setReloadVersion] = useState(0);
@@ -38,24 +38,24 @@ export function useExamSummaryPreferences(userId, defaultOrder, availableOrder =
         if (!isCurrent()) return;
         const previousOrder = !result.data ? legacyOrder(userId) : null;
         if (previousOrder) {
-          const migrated = normalizeSummaryPreferences({ card_order: previousOrder }, defaultOrder, availableOrder);
+          const migrated = normalizeSummaryPreferences({ card_order: previousOrder }, defaultOrder, availableOrder, previousDefaults);
           // 다른 기기에서 이미 생성한 설정은 덮어쓰지 않습니다.
           const { error } = await supabase.from('exam_summary_preferences').upsert({
-            user_id: userId, card_order: migrated.cardOrder, hidden_card_ids: [],
+            user_id: userId, card_order: migrated.cardOrder, hidden_card_ids: migrated.hiddenCardIds,
           }, { onConflict: 'user_id', ignoreDuplicates: true });
           if (error) throw error;
           if (!isCurrent()) return;
           result = await readPreferences(userId);
           if (result.error) throw result.error;
         }
-        if (isCurrent()) setState({ userId, status: 'ready', preferences: normalizeSummaryPreferences(result.data, defaultOrder, availableOrder), error: '', saved: false });
+        if (isCurrent()) setState({ userId, status: 'ready', preferences: normalizeSummaryPreferences(result.data, defaultOrder, availableOrder, previousDefaults), error: '', saved: false });
       } catch {
         if (isCurrent()) setState((current) => ({ ...current, status: 'error', error: '실기 요약 목록을 불러오지 못했습니다. 다시 불러와 주세요.' }));
       }
     }
     load();
     return () => { generation.current += 1; };
-  }, [userId, defaultOrder, availableOrder, reloadVersion]);
+  }, [userId, defaultOrder, availableOrder, previousDefaults, reloadVersion]);
 
   const ready = Boolean(userId) && state.userId === userId && state.status === 'ready';
   const persistPreferences = async (next) => {

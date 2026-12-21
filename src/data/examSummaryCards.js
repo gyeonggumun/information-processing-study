@@ -1,8 +1,9 @@
 import { supplementSummaryCardIds } from './supplementStudyMaterials';
 
-// 기존 기출 유형·코드 연습의 개념에 추가 자료에서 검토한 핵심 복습 항목을 보강합니다.
-// 시험 원문이나 특정 회차의 출제 사실을 나타내는 목록은 아닙니다.
-export const examSummaryCardIds = {
+export { examSummaryCardIds } from './lastMinuteReview';
+
+// 이전 기본 카드와 회원이 따로 추가한 카드를 구별할 때만 사용한다.
+export const previousSummaryCardIds = {
   'software-design': [
     'design-pattern--g1-p1',
     'design-pattern--g2-p1',

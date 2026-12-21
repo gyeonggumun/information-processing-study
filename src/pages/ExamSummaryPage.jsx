@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { BookOpenCheck, Download, FileText, GripVertical, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { subjects } from '../data/studyData';
-import { availableSummaryOrder, defaultSummaryOrder, summaryCardByKey as cardByKey, summaryCardKey as cardKey } from '../data/examSummaryCatalog';
+import { availableSummaryOrder, defaultSummaryOrder, previousSummaryOrder, summaryCardByKey as cardByKey, summaryCardKey as cardKey } from '../data/examSummaryCatalog';
 import { useAuth } from '../contexts/AuthContext';
 import { useExamSummaryPreferences } from '../hooks/useExamSummaryPreferences';
 import { moveSummaryCard } from '../lib/examSummaryPreferences';
-import { MaterialStudyModal } from './StudyPage';
+import { ExamReviewTerms, MaterialStudyModal } from './StudyPage';
 import { snapshotSummaryPdfCards } from '../lib/summaryPdfCard';
 import { useStudyModal } from '../hooks/useStudyModal';
 
@@ -24,7 +24,7 @@ export default function ExamSummaryPage() {
     setPdfError('');
     return () => { exportRequest.current?.controller.abort(); exportRequest.current = null; };
   }, [user?.id]);
-  const { preferences, isLoading, isSaving, hasLoaded, canEdit, error, saved, persistPreferences, reload } = useExamSummaryPreferences(user?.id, defaultSummaryOrder, availableSummaryOrder);
+  const { preferences, isLoading, isSaving, hasLoaded, canEdit, error, saved, persistPreferences, reload } = useExamSummaryPreferences(user?.id, defaultSummaryOrder, availableSummaryOrder, previousSummaryOrder);
   const { cardOrder, hiddenCardIds } = preferences;
   const [draggedKey, setDraggedKey] = useState(null);
   const [dropTargetKey, setDropTargetKey] = useState(null);
@@ -83,7 +83,7 @@ export default function ExamSummaryPage() {
         <div>
           <p className="eyebrow">EXAM STUDY</p>
           <h1>실기 요약</h1>
-          <p>기출 유형·코드 연습의 개념과 추가 자료에서 선별한 실기 핵심 복습 카드를 모았습니다.</p>
+          <p>시험 직전에 헷갈리는 개념, 코드 실행 순서와 계산 공식을 {defaultSummaryOrder.length}개 주제로 추렸습니다. 막히는 부분은 상세 정리에서 확인하세요.</p>
         </div>
         <div className="favorites-count"><BookOpenCheck size={23} /><strong>{hasLoaded ? orderedCards.length : '—'}</strong><span>개 카드</span></div>
       </div>
@@ -103,12 +103,12 @@ export default function ExamSummaryPage() {
         ))}
       </div>
       <p className="practice-history-link"><Link to="/study"><Plus size={15} aria-hidden="true" /> 학습하기에서 내 실기 요약 카드 추가</Link></p>
-      {hasLoaded && <p className="exam-summary-count">{visibleCards.length}개 세부 학습 카드</p>}
+      {hasLoaded && <p className="exam-summary-count">{visibleCards.length}개 복습 카드</p>}
       {error && <div className="save-error" role="alert">{error} <button type="button" className="row-action" disabled={isSaving} onClick={reload}>다시 불러오기</button></div>}
       {hasLoaded && <p className="exam-summary-save-status" role="status">{isSaving ? '변경 내용을 저장하고 있습니다…' : saved ? '내 계정에 저장했습니다.' : '추가한 카드와 카드 순서·삭제 목록은 내 계정에 저장됩니다.'}</p>}
       {hasLoaded && visibleCards.length > 1 && <p id="exam-summary-reorder-help" className="favorite-reorder-hint">카드를 드래그해 순서를 바꿀 수 있습니다. 키보드는 카드에서 Alt+↑/↓를 누르세요.</p>}
       {isLoading && <div className="empty-review panel"><h2>실기 요약 목록을 불러오는 중입니다.</h2><p>내 계정에 저장된 카드 순서와 삭제 목록을 확인합니다.</p></div>}
-      {hasLoaded && visibleCards.length === 0 && <div className="empty-review panel"><h2>표시할 카드가 없습니다.</h2><p>학습하기에서 카드를 추가하거나 아래 삭제한 카드 목록에서 필요한 카드를 복원할 수 있습니다.</p></div>}
+      {hasLoaded && visibleCards.length === 0 && <div className="empty-review panel"><h2>표시할 카드가 없습니다.</h2><p>학습하기에서 카드를 추가하거나 아래 보관한 카드 목록에서 필요한 카드를 복원할 수 있습니다.</p></div>}
       {hasLoaded && <div className="material-grid exam-summary-grid" aria-busy={isSaving}>
         {visibleCards.map((card, index) => {
           const { subject, material } = card;
@@ -117,9 +117,9 @@ export default function ExamSummaryPage() {
             <article className={`material-card exam-summary-card${selectedMaterial?.id === material.id ? ' selected' : ''}${draggedKey === key ? ' dragging' : ''}${dropTargetKey === key ? ' drop-target' : ''}`} key={key} draggable={canReorder} tabIndex={canReorder ? 0 : undefined} aria-label={`${material.title} 실기 요약 카드, ${index + 1}번째`} aria-describedby={canReorder ? 'exam-summary-reorder-help' : undefined} onDragStart={(event) => { if (!canReorder || event.target.closest('button')) { event.preventDefault(); return; } event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', key); setDraggedKey(key); }} onDragOver={(event) => { if (canReorder && draggedKey && draggedKey !== key) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setDropTargetKey(key); } }} onDrop={(event) => { event.preventDefault(); moveCard(draggedKey, key); setDraggedKey(null); setDropTargetKey(null); }} onDragEnd={() => { setDraggedKey(null); setDropTargetKey(null); }} onKeyDown={(event) => { if (!canReorder || event.target !== event.currentTarget || !event.altKey) return; const neighborKey = event.key === 'ArrowUp' ? visibleKeys[index - 1] : event.key === 'ArrowDown' ? visibleKeys[index + 1] : null; if (neighborKey) { event.preventDefault(); moveCard(key, neighborKey); } }}>
               <span className={`material-number ${subject.color}`}>{String(index + 1).padStart(2, '0')}</span>
               <div>
-                <div className="exam-summary-card-heading"><span className="favorite-drag-label"><GripVertical size={15} aria-hidden="true" /><span className="material-kind">{subject.short} · 세부 학습</span></span><button type="button" className="exam-summary-delete" disabled={!canEdit} draggable={false} onClick={() => deleteCard(key)} aria-label={`${material.title} 실기 요약에서 삭제`}><Trash2 size={15} aria-hidden="true" /> 삭제</button></div>
+                <div className="exam-summary-card-heading"><span className="favorite-drag-label"><GripVertical size={15} aria-hidden="true" /><span className="material-kind">{subject.short} · {material.review ? '시험 직전' : '추가 학습'}</span></span><button type="button" className="exam-summary-delete" disabled={!canEdit} draggable={false} onClick={() => deleteCard(key)} aria-label={`${material.title} 실기 요약에서 삭제`}><Trash2 size={15} aria-hidden="true" /> 삭제</button></div>
                 <h2>{material.title}</h2>
-                <p>{material.description}</p>
+                {material.review ? <ExamReviewTerms items={material.review} /> : <p>{material.description}</p>}
                 <div className="material-card-actions">
                   <button type="button" className={selectedMaterial?.id === material.id && studyView === 'summary' ? 'active' : ''} onClick={() => openStudyModal(material.id, 'summary')}>빠른 요약</button>
                   <button type="button" className={selectedMaterial?.id === material.id && studyView === 'detail' ? 'active' : ''} onClick={() => openStudyModal(material.id, 'detail')}>상세 정리</button>
@@ -129,7 +129,7 @@ export default function ExamSummaryPage() {
           );
         })}
       </div>}
-      {hasLoaded && deletedCards.length > 0 && <details className="exam-summary-deleted panel"><summary>삭제한 카드 {deletedCards.length}개 · 복원하기</summary><p>삭제는 내 실기 요약 목록에만 적용됩니다. 원래 학습 자료는 학습하기에서 계속 볼 수 있습니다.</p><ul>{deletedCards.map((card) => <li key={cardKey(card)}><div><strong>{card.material.title}</strong><span>{card.subject.short}</span></div><button type="button" className="secondary-button" disabled={!canEdit} onClick={() => restoreCard(cardKey(card))}><RotateCcw size={14} aria-hidden="true" /> 복원</button></li>)}</ul></details>}
+      {hasLoaded && deletedCards.length > 0 && <details className="exam-summary-deleted panel"><summary>보관한 카드 {deletedCards.length}개 · 복원하기</summary><p>이전 기본 목록에서 빠진 카드와 내가 삭제한 카드입니다. 복원하면 내 요약과 PDF에 다시 포함됩니다.</p><ul>{deletedCards.map((card) => <li key={cardKey(card)}><div><strong>{card.material.title}</strong><span>{card.subject.short}</span></div><button type="button" className="secondary-button" disabled={!canEdit} onClick={() => restoreCard(cardKey(card))}><RotateCcw size={14} aria-hidden="true" /> 복원</button></li>)}</ul></details>}
       {selectedMaterial && studyView && <MaterialStudyModal material={selectedMaterial} studyView={studyView} onClose={closeStudyModal} />}
       <div className="notice-panel"><BookOpenCheck size={19} /><span>기출 유형에 맞춰 선별한 복습 목록입니다. 특정 회차의 실제 시험 원문을 수록한 페이지는 아닙니다.</span></div>
     </div>

@@ -1,11 +1,19 @@
-export function normalizeSummaryPreferences(saved, defaultOrder, availableOrder = defaultOrder) {
+export function normalizeSummaryPreferences(saved, defaultOrder, availableOrder = defaultOrder, previousDefaults = []) {
   const knownKeys = new Set(availableOrder);
   const validKeys = (keys) => Array.isArray(keys) ? [...new Set(keys.filter((key) => knownKeys.has(key)))] : [];
   const savedOrder = validKeys(saved?.card_order);
   const orderedKeys = new Set(savedOrder);
+  const defaults = new Set(defaultOrder);
+  const hidden = new Set(validKeys(saved?.hidden_card_ids).filter(key => orderedKeys.has(key) || defaults.has(key)));
+  // 저장할 때 기본 키가 모두 포함된다. 새 기본 목록이 반영된 뒤에는 복원한 카드도 그대로 둔다.
+  if (defaultOrder.some(key => !orderedKeys.has(key) && !previousDefaults.includes(key))) {
+    for (const key of previousDefaults) {
+      if (orderedKeys.has(key) && !defaults.has(key)) hidden.add(key);
+    }
+  }
   return {
     cardOrder: [...savedOrder, ...defaultOrder.filter((key) => !orderedKeys.has(key))],
-    hiddenCardIds: validKeys(saved?.hidden_card_ids).filter(key => orderedKeys.has(key) || defaultOrder.includes(key)),
+    hiddenCardIds: [...hidden],
   };
 }
 

@@ -17,7 +17,7 @@ import { hasRequiredRole } from '../lib/appRoles';
 import { useExamSummaryPreferences } from '../hooks/useExamSummaryPreferences';
 import { addSummaryCard } from '../lib/examSummaryPreferences';
 import { useStudyModal } from '../hooks/useStudyModal';
-import { availableSummaryOrder, defaultSummaryOrder, summaryCardByKey } from '../data/examSummaryCatalog';
+import { availableSummaryOrder, defaultSummaryOrder, previousSummaryOrder, summaryCardByKey } from '../data/examSummaryCatalog';
 
 export default function StudyPage() {
   const { subjectId } = useParams();
@@ -35,7 +35,7 @@ function SubjectLibrary({ subject }) {
   const { error, pendingMaterialId, isFavorite, toggleFavorite } = useFavorites();
   const { user, appRole } = useAuth();
   const canManageSummary = hasRequiredRole(appRole, 'pro');
-  const summary = useExamSummaryPreferences(canManageSummary ? user?.id : undefined, defaultSummaryOrder, availableSummaryOrder);
+  const summary = useExamSummaryPreferences(canManageSummary ? user?.id : undefined, defaultSummaryOrder, availableSummaryOrder, previousSummaryOrder);
   const hiddenSummaryKeys = new Set(summary.preferences.hiddenCardIds);
   const visibleSummaryKeys = new Set(summary.preferences.cardOrder.filter(key => !hiddenSummaryKeys.has(key)));
   const addMaterialToSummary = (material) => {
@@ -81,6 +81,12 @@ function SubjectLibrary({ subject }) {
   );
 }
 
+export function ExamReviewTerms({ items }) {
+  return <dl className="exam-review-terms">
+    {items.map(({ name, summary }) => <div key={name}><dt>{name}</dt><dd>{summary}</dd></div>)}
+  </dl>;
+}
+
 export function MaterialStudyModal({ material, studyView, onClose }) {
   const viewLabel = studyView === 'detail' ? '상세 정리' : '빠른 요약';
 
@@ -103,7 +109,15 @@ export function MaterialStudyModal({ material, studyView, onClose }) {
           })}</ul>
           <p>복원 자료에 따라 문항 번호와 순서가 다를 수 있습니다.</p>
         </details>}
-        {material.detail && <><div className="key-point-list">{material.points.map((point) => <div key={point}><CheckCircle2 size={16} /><span>{point}</span></div>)}</div>{studyView === 'detail' ? <MaterialStudyGuide detail={material.detail} materialId={material.id} showAllGroups={material.studyRole === 'overview'} /> : <MaterialQuickSummary detail={material.detail} materialId={material.id} title={material.title} showAllGroups={material.studyRole === 'overview'} />}</>}
+        {studyView === 'summary' && material.review ? <div className="quick-summary">
+          <ExamReviewTerms items={material.review} />
+          {hasCalculationGuide(material.id) && <CalculationGuide materialId={material.id} compact />}
+        </div> : material.detail && <>
+          <div className="key-point-list">{material.points.map((point) => <div key={point}><CheckCircle2 size={16} /><span>{point}</span></div>)}</div>
+          {studyView === 'detail'
+            ? <MaterialStudyGuide detail={material.detail} materialId={material.id} showAllGroups={material.studyRole === 'overview'} />
+            : <MaterialQuickSummary detail={material.detail} materialId={material.id} title={material.title} showAllGroups={material.studyRole === 'overview'} />}
+        </>}
       </article>
     </div>
   );
