@@ -15,17 +15,17 @@ const server = await createServer({ configFile: false, plugins: [react(), {
 }], optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false } });
 try {
   const { restoredExamQuestions: restored } = await server.ssrLoadModule('/src/data/restoredExams.js');
-  const { similarExamQuestions: similar } = await server.ssrLoadModule('/src/data/similarExams.js');
+  const { similarExamQuestions: similar, previousSimilarExamQuestions: previous } = await server.ssrLoadModule('/src/data/similarExams.js');
   const { default: Panel } = await server.ssrLoadModule('/src/components/RestoredExamPanel.jsx');
   const { AnswerConceptNotes } = await server.ssrLoadModule('/src/components/ReadingText.jsx');
   const { setAuth } = await server.ssrLoadModule(authId);
-  const banks = [restored.filter(q => !q.walkthrough), similar.filter(q => q.language === '이론·계산')];
-  assert.deepEqual(banks.map(bank => bank.length), [111,50]);
-  assert.deepEqual(banks.map(bank => bank.filter(q => getExamTheoryDistinctions(q).length).length), [92,32]);
-  assert.deepEqual(banks.map(bank => bank.filter(q => questionConceptNotes(q).length).length), [19,18]);
+  const banks = [restored.filter(q => !q.walkthrough), ...[similar, previous].map(bank => bank.filter(q => q.language === '이론·계산'))];
+  assert.deepEqual(banks.map(bank => bank.length), [111,100,3]);
+  assert.deepEqual(banks.map(bank => bank.filter(q => getExamTheoryDistinctions(q).length).length), [92,76,3]);
+  assert.deepEqual(banks.map(bank => bank.filter(q => questionConceptNotes(q).length).length), [19,24,0]);
   const targets = banks.flat();
   const additions = targets.filter(q => getExamTheoryDistinctions(q).length);
-  assert.equal(Object.keys(examTheoryDistinctionGroups).length, additions.length);
+  for (const q of additions) assert(examTheoryDistinctionGroups[q.id] || examTheoryDistinctionGroups[q.sourceQuestionId], q.id);
   assert(Object.keys(examTheoryDistinctionGroups).every(id => additions.some(q => q.id === id)), '없는 문항·불필요한 매핑 금지');
   for (const q of targets) {
     const existing = questionConceptNotes(q);
@@ -35,7 +35,7 @@ try {
     assert.equal(new Set(notes.map(n => n.name)).size, notes.length);
     for (const note of notes) assert(note.meaning.length >= 20 && note.contrast.length >= 20, `${q.id}: 구체적인 뜻과 구별 기준`);
   }
-  const codes = [...restored.filter(q => q.walkthrough),...similar.filter(q => q.language !== '이론·계산')];
+  const codes = [...restored.filter(q => q.walkthrough),...[...similar, ...previous].filter(q => q.language !== '이론·계산')];
   for (const q of codes) assert.deepEqual(getExamTheoryDistinctions(q),[],`${q.id}: 코드 해설은 변경하지 않음`);
   assert.deepEqual(getExamTheoryDistinctions({ id:'past-2026-2-q1' }),[], '일반 기출에 ID만으로 추가하지 않음');
   assert.deepEqual(getExamTheoryDistinctions({ id:'unknown',restored:true }),[], '알 수 없는 문항에 추측 연결 금지');
@@ -65,6 +65,5 @@ try {
     const html = renderToStaticMarkup(createElement(AnswerConceptNotes,{question:q}));
     assert(html.includes('정답 용어 정리') && !html.includes('헷갈리기 쉬운 개념 구별'),`${q.id}: 기존 용어 정리 유지`);
   }
-  console.log('PASS: 복원 92·유사 32문항 구별점, 기존 37문항 유지 → 비코드 161문항 전체 표시, UNION 구별점은 SQL 주석 해설로 이동');
-  console.log('PASS: 코드 259문항 제외·원문 보존·해시 문맥 분리·Pro/Admin 복습 허용·제출 전/User/미확인 비공개');
+  console.log(`PASS: 이론·계산 ${targets.length}문항 구별점 및 용어 설명, 코드 ${codes.length}문항 제외·원문 보존·권한별 표시`);
 } finally { await server.close(); }

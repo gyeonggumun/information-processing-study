@@ -53,11 +53,12 @@ const server = await createServer({ configFile:false,plugins:[react(),{
 try {
   const { practiceQuestions,previousQuestions,codeQuestions } = await server.ssrLoadModule('/src/data/studyData.js');
   const { restoredExamQuestions } = await server.ssrLoadModule('/src/data/restoredExams.js');
-  const { similarExamQuestions } = await server.ssrLoadModule('/src/data/similarExams.js');
+  const { similarExamQuestions, previousSimilarExamQuestions } = await server.ssrLoadModule('/src/data/similarExams.js');
   const { default: Page } = await server.ssrLoadModule('/src/pages/WrongAnswersPage.jsx');
   const { setRecords } = await server.ssrLoadModule(mockId);
   const all = new Map([
     ...similarExamQuestions.map(q => [`exam:${q.id}`,q]),
+    ...previousSimilarExamQuestions.map(q => [`exam:${q.id}`,q]),
     ...Object.entries(previousQuestions).flatMap(([type,qs]) => qs.map(q => [`${type}:${q.id}`,q])),
     ...restoredExamQuestions.map(q => [`exam:${q.id}`,q]),
     ...practiceQuestions.map(q => [`exam:${q.id}`,q]),
