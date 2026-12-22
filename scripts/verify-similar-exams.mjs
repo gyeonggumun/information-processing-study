@@ -9,18 +9,24 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { prerender } from 'react-dom/static';
 import { MemoryRouter } from 'react-router-dom';
-import { similarExamQuestions as questions } from '../src/data/similarExams.js';
+import { similarExamQuestions as questions, previousSimilarExamQuestions as archived } from '../src/data/similarExams.js';
+import { lessonById } from '../src/data/practicalStudy.js';
 import { pickRestoredExamQuestion } from '../src/lib/restoredExamPractice.js';
 import { practiceKey, savePracticeAttempt } from '../src/lib/practiceHistory.js';
 import { summarizeWrongAnswers } from '../src/lib/wrongAnswers.js';
 import { isCodeOutputCorrect } from '../src/lib/codePractice.js';
 
 assert.equal(questions.length, 200);
-assert.equal(new Set(questions.map(q => q.id)).size, 200);
+assert.equal(archived.length, 123);
+assert.equal(new Set([...questions, ...archived].map(q => q.id)).size, 323);
+assert.equal(new Set(questions.map(q => q.sourceQuestionId)).size, 200);
 const source = new Map(JSON.parse(readFileSync('src/data/restoredExamsSource.json')).flatMap(e => e.questions.map(q => [q.id, q])));
+const expectedLessons = [...lessonById.values()].filter(lesson =>
+  lesson.references.some(ref => source.has('past-' + ref.replace('.', '-q'))));
+assert.deepEqual(new Set(questions.map(q => q.lessonId)), new Set(expectedLessons.map(lesson => lesson.id)));
 const normalize = text => text.replace(/\s/gu, '');
 const lookup = new Map(questions.map(q => [practiceKey('exam', q.id), q]));
-for (const [language, count] of Object.entries({ '이론·계산': 50, C: 40, Java: 40, Python: 40, SQL: 30 })) {
+for (const [language, count] of Object.entries({ '이론·계산': 100, C: 38, Java: 32, Python: 15, SQL: 15 })) {
   const bank = questions.filter(q => q.language === language);
   assert.equal(bank.length, count);
   assert.equal(new Set(bank.map(q => normalize(JSON.stringify(q.blocks)))).size, count);
@@ -28,6 +34,16 @@ for (const [language, count] of Object.entries({ '이론·계산': 50, C: 40, Ja
     assert(q.id.startsWith('similar-') && q.similar && !q.restored);
     assert(q.answer.trim() && q.explanation.length >= 2 && q.explanation.every(s => s.length >= 20), q.id);
     const original = source.get(q.sourceQuestionId);
+    assert(lessonById.get(q.lessonId)?.references.includes(q.ref.replace('-q', '.')), q.id);
+    assert(['하', '중', '상'].includes(q.difficulty));
+    if (q.ref === '2023-3-q13') {
+      assert(q.blocks.at(-1).text.includes('return amount + fee;'));
+      assert(!q.blocks.at(-1).text.includes('item.amount'));
+    } else if (q.problemCode && q.prompt) {
+      assert(q.problemCode.includes('____'), q.id);
+      assert.equal(q.problemCode.replace('____', q.answer), q.code);
+      assert.equal(q.blocks.at(-1).text, q.problemCode);
+    }
     assert(original, `${q.id}: 출제 유형 근거`);
     if (q.code) assert(!original.blocks.some(b => b.type === 'code' && normalize(b.text) === normalize(q.code)), `${q.id}: 원문과 다른 코드`);
     if (['C', 'Java', 'Python'].includes(language)) {
@@ -72,24 +88,40 @@ for (const q of questions.filter(q => q.language === 'SQL')) {
     assert.deepEqual(q.solutionBlocks.at(-1).rows.slice(1), rows.map(r => r.map(x => x === null ? 'NULL' : String(x))));
     if (q.key.startsWith('sql-view-')) assert.deepEqual(db.prepare('SELECT name,total FROM Sales ORDER BY name').all().map(Object.values), q.solutionTables[1].rows);
     if (q.key.startsWith('sql-join-average-')) assert.deepEqual(db.prepare('SELECT s.id,s.name,s.dept_id,d.budget FROM Staff s JOIN Dept d ON s.dept_id=d.id ORDER BY s.id').all().map(Object.values), q.solutionTables[0].rows);
+    const intermediate = {
+      'review-2026-2-q14': 'SELECT A.id, A.n, B.id AS bid, B.v FROM A LEFT JOIN B ON A.id=B.id ORDER BY A.id,B.v',
+      'review-2025-1-q7': 'SELECT W.id,W.name,B.pay FROM Worker W JOIN Bonus B ON W.id=B.id ORDER BY W.id,B.pay',
+      'review-2024-3-q3': 'SELECT E.id,E.dept,T.hours FROM Emp E JOIN Task T ON E.dept=T.dept ORDER BY E.id,T.hours',
+      'review-2023-3-q6': 'SELECT v FROM X UNION SELECT v FROM Y ORDER BY v',
+    }[q.key];
+    if (intermediate) assert.deepEqual(db.prepare(intermediate).all().map(Object.values), q.solutionTables[0].rows, q.id);
   } finally { db.close(); }
 }
-console.log('PASS: SQL 30문항 실제 실행, 빈칸 완성 SQL, JOIN·VIEW 중간 표·최종 결과 표');
+console.log('PASS: SQL 15문항 실제 실행, 빈칸 완성 SQL, JOIN·VIEW 중간 표·최종 결과 표');
 
 if (process.argv.includes('--execute')) {
   const python = questions.filter(q => q.language === 'Python');
   const runner = 'import contextlib,io,json,sys\noutputs=[]\nfor code in json.load(sys.stdin):\n stream=io.StringIO()\n with contextlib.redirect_stdout(stream):\n  exec(compile(code,"<similar-question>","exec"),{})\n outputs.append(stream.getvalue())\njson.dump(outputs,sys.stdout)';
   const outputs = JSON.parse(execFileSync('python', ['-c', runner], { input: JSON.stringify(python.map(q => q.code)), encoding: 'utf8', timeout: 30000 }));
-  python.forEach((q, i) => assert(isCodeOutputCorrect(outputs[i], q.answer), `${q.id}: ${outputs[i]} / ${q.answer}`));
+  python.forEach((q, i) => assert(isCodeOutputCorrect(outputs[i], q.output ?? q.answer), `${q.id}: ${outputs[i]} / ${q.output ?? q.answer}`));
   const folder = resolve('node_modules/.cache/similar-exams'); mkdirSync(folder, { recursive: true });
   const java = questions.filter(q => q.language === 'Java');
+  const errorCase = java.find(q => q.ref === '2023-3-q13');
+  const errorFile = resolve(folder, 'StaticContext.java');
+  writeFileSync(errorFile, errorCase.problemCode);
+  assert.throws(() => execFileSync('javac', ['-XDrawDiagnostics', '-d', folder, errorFile], { stdio: 'pipe' }),
+    err => err.status === 1 && /compiler.err.non-static.cant.be.ref.*amount/.test(String(err.stderr)));
   const javaFile = resolve(folder, 'Runner.java');
   writeFileSync(javaFile, 'import java.util.*;\n' + java.map((q, i) => q.code.replace(/^import java\.util\.\*;\n\n/, '').replace('class Main {', `class Q${i} {`)).join('\n') + '\npublic class Runner { public static void main(String[] args) {\n' + java.map((q, i) => `System.out.print("\\n@@${q.id}@@\\n"); Q${i}.main(args);`).join('\n') + '\n}}');
   execFileSync('javac', ['-encoding', 'UTF-8', '-d', folder, javaFile], { timeout: 60000 });
   function check(output, bank) {
     const parts = output.split(/\r?\n@@([\w-]+)@@\r?\n/u).slice(1);
     assert.equal(parts.length, bank.length * 2);
-    for (let i = 0; i < bank.length; i++) { assert.equal(parts[i * 2], bank[i].id); assert(isCodeOutputCorrect(parts[i * 2 + 1], bank[i].answer), `${bank[i].id}: ${parts[i * 2 + 1]} / ${bank[i].answer}`); }
+    for (let i = 0; i < bank.length; i++) {
+      const expected = bank[i].output ?? bank[i].answer;
+      assert.equal(parts[i * 2], bank[i].id);
+      assert(isCodeOutputCorrect(parts[i * 2 + 1], expected), `${bank[i].id}: ${parts[i * 2 + 1]} / ${expected}`);
+    }
   }
   check(execFileSync('java', ['-cp', folder, 'Runner'], { encoding: 'utf8', timeout: 30000 }), java);
   const c = questions.filter(q => q.language === 'C');
@@ -99,10 +131,14 @@ if (process.argv.includes('--execute')) {
   writeFileSync(cFile, '#include <stdio.h>\n#include <string.h>\n' + c.map((q, i) => isolate(q.code, i)).join('\n') + '\nint main(void) {\n' + c.map((q, i) => `printf("\\n@@${q.id}@@\\n"); q${i}_main();`).join('\n') + '\nreturn 0; }');
   for (const opt of ['-O0', '-O2']) {
     const exe = resolve(folder, `similar-${opt.slice(1)}.exe`);
-    execFileSync(resolve('node_modules/.cache/c-verifier/zig-x86_64-windows-0.15.2/zig.exe'), ['cc', '-std=c11', opt, '-Wall', '-Wextra', '-Werror', cFile, '-o', exe], { timeout: 120000 });
+    if (process.argv.includes('--msvc')) {
+      execFileSync('cl', ['/nologo', '/std:c11', opt === '-O0' ? '/Od' : '/O2', cFile, `/Fe${exe}`], { cwd: folder, timeout: 120000 });
+    } else {
+      execFileSync(resolve('node_modules/.cache/c-verifier/zig-x86_64-windows-0.15.2/zig.exe'), ['cc', '-std=c11', opt, '-Wall', '-Wextra', '-Werror', cFile, '-o', exe], { timeout: 120000 });
+    }
     check(execFileSync(exe, [], { encoding: 'utf8', timeout: 10000 }), c);
   }
-  console.log('PASS: C 40문항 O0/O2·Java 40문항 컴파일 및 실행·Python 40문항 실행 결과 일치');
+  console.log('PASS: C 38문항 O0/O2·Java 32문항 컴파일 및 실행·Python 15문항 실행 결과 일치');
 }
 
 const authId = '\0similar-test-auth';
