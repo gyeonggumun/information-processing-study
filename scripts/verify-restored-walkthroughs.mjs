@@ -94,7 +94,21 @@ for (const id of ['2023-2-q4','2023-1-q13','2026-1-q9']) {
     assert.deepEqual(Object.values(db.prepare('SELECT * FROM 부서').get()),[32431,'정실기','서울',23]);
   } finally {db.close();}
 }
-console.log('PASS: SQL 16문항 실제 실행, DOMAIN 문법 1문항은 별도 구분');
+{
+  // SQLite에는 CREATE DOMAIN이 없어 표시 SQL을 대조한 뒤 CHECK 조건만 열 제약으로 실행합니다.
+  const domain = bank.find(q => q.id === 'past-2026-2-q19');
+  const sql = getRestoredProblemBlocks(domain).find(b => b.type === 'code').text;
+  assert.equal(sql.replace(/\(\s*\)/, domain.answerBlocks[0].text), domain.walk.code);
+  const check = domain.walk.code.match(/^CREATE DOMAIN SEASON AS VARCHAR\(6\)\s+(CHECK .+);$/)[1];
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec('CREATE TABLE seasons (VALUE TEXT ' + check + ')');
+    const insert = db.prepare('INSERT INTO seasons VALUES (?)');
+    for (const season of ['spring', 'summer', 'autumn', 'winter', null]) insert.run(season);
+    assert.throws(() => insert.run('rainy'), /CHECK constraint failed/);
+  } finally { db.close(); }
+}
+console.log('PASS: SQL 16문항 실제 실행, DOMAIN 1문항의 빈칸·CHECK 허용값·거부값·NULL 검증');
 
 if (process.argv.includes('--display')) {
   const blanks = {

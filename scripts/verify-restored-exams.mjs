@@ -149,6 +149,10 @@ try {
   assert.match(questionText('2023-2-q16'), /검색할 때도 같은 키/);
   assert.doesNotMatch(questionText('2023-2-q16'), /동적으로 크기가 증가|index/);
   assert.match(questionText('2023-2-q17'), /이 뷰에 의존하는 다른 뷰/);
+  assert.match(questionText('2023-3-q20'), /고객번호가 NULL이 아니면/);
+  assert.doesNotMatch(questionText('2024-2-q11'), /최단 경로 비용/);
+  assert.match(questionText('2025-1-q2'), /표의 ㄱ, ㄴ, ㄷ/);
+  assert.match(questionText('2025-1-q4'), /ㄹ. 스케어웨어/);
   assert.match(answerText('2026-1-q15'), /심볼릭 링크.*소프트 링크/);
   const split = restoredById('2023-3-q14').walkthrough;
   assert.equal(split.input, '2 3\n');
