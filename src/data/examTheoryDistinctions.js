@@ -102,7 +102,7 @@ const restoredGroups = {
   '2024-2': { 4:'relation',5:'ipsec',7:'aes',8:'virtual',9:'sequence',11:'rip',12:'scheduling',16:'control' },
   '2024-1': { 3:'cohesionOrder',5:'subnet',6:'normalization',8:'join',9:'lru',14:'mcdc',15:'rootkit',17:'apt' },
   '2023-3': { 2:'oauth',3:'chmod',7:'access',9:'atm',15:'package',16:'equivalence',17:'cloud',19:'algebra',20:'integrity' },
-  '2023-2': { 6:'condition',8:'tamper',10:'design',11:'singletonVisitor',12:'errors',13:'hdlc',15:'crypto',16:'hash',17:'cascade',20:'integration' },
+  '2023-2': { 6:'condition',8:'tamper',10:'design',11:'singletonVisitor',12:'errors',13:'hdlc',15:'crypto',16:'hashTable',17:'cascade',20:'integration' },
   '2023-1': { 5:'virtual',8:'malware',12:'relation',18:'schema',19:'branch' },
 };
 groups.join = [note('세타·동등·자연 조인', '세타 조인은 비교 조건으로 결합하고, 동등 조인은 그중 등호를 사용합니다. 자연 조인은 같은 이름의 공통 속성으로 결합합니다.', '동등 조인은 두 조인 열을 모두 남길 수 있지만 자연 조인은 공통 조인 열을 한 번만 남깁니다. 모든 조인이 자동으로 중복 행을 제거하는 것은 아닙니다.')];

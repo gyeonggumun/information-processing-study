@@ -130,6 +130,33 @@ try {
   assert.equal(getUnseenQuestions(restoredExams[0].questions, 'exam', new Set([`exam:${first.id}`])).length, 19);
   assert.equal(summarizeWrongAnswers([attempt], lookup).pending[0].question.id, first.id);
   assert.equal(summarizeWrongAnswers([{ ...attempt, is_correct: true }, attempt], lookup).resolvedCount, 1);
+  const restoredById = id => restoredExamQuestions.find(q => q.id === 'past-' + id);
+  const questionText = id => getRestoredProblemBlocks(restoredById(id)).map(b => b.text ?? b.rows?.flat().join(' ')).join('\n');
+  const answerText = id => restoredById(id).answerBlocks.map(b => b.text).join('\n');
+  assert.match(questionText('2025-1-q15'), /1 → 2 → \( ⑦ \)/);
+  assert.match(answerText('2025-1-q15'), /\(7\) ③ → ④ → ⑤ → ② → ⑥$/);
+  assert.equal(answerText('2023-2-q3'), '박영희\n박영희\n박영희');
+  for (const n of [5, 8, 11, 12, 18]) {
+    assert.match(questionText('2023-1-q' + n), /학습용으로 재구성한 보기/);
+  }
+  for (const [id, leak] of [['2023-1-q8', /트로이|바이러스|웜/], ['2023-1-q18', /외부|내부|개념/]]) {
+    const table = getRestoredProblemBlocks(restoredById(id)).find(b => b.type === 'table');
+    assert.doesNotMatch(table.rows.flat().join(' '), leak);
+  }
+  assert.doesNotMatch(questionText('2025-1-q14').split('생성 구조 행위')[0], /어댑터|Adapter/);
+  assert.doesNotMatch(questionText('2025-2-q2').split('[보기]')[0], /속성|Attribute/);
+  assert.match(questionText('2025-2-q4'), /현재 작업의 남은 실행 시간/);
+  assert.match(questionText('2023-2-q16'), /검색할 때도 같은 키/);
+  assert.doesNotMatch(questionText('2023-2-q16'), /동적으로 크기가 증가|index/);
+  assert.match(questionText('2023-2-q17'), /이 뷰에 의존하는 다른 뷰/);
+  assert.match(questionText('2023-3-q20'), /고객번호가 NULL이 아니면/);
+  assert.doesNotMatch(questionText('2024-2-q11'), /최단 경로 비용/);
+  assert.match(questionText('2025-1-q2'), /표의 ㄱ, ㄴ, ㄷ/);
+  assert.match(questionText('2025-1-q4'), /ㄹ. 스케어웨어/);
+  assert.match(answerText('2026-1-q15'), /심볼릭 링크.*소프트 링크/);
+  const split = restoredById('2023-3-q14').walkthrough;
+  assert.equal(split.input, '2 3\n');
+  assert.ok(questionText('2023-3-q14').replace(/ +\n/g, '\n').endsWith(split.expectedOutput));
   const fixed = restoredExamQuestions.find(q => q.id === 'past-2023-2-q4');
   assert.ok(fixed.answerBlocks[0].text.startsWith('INSERT INTO'));
   assert.ok(restoredExamQuestions.find(q => q.id === 'past-2023-3-q5').answerBlocks[0].text === '->');
