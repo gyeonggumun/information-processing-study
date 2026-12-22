@@ -3,6 +3,8 @@ import { restoredExamSolutions } from './restoredExamSolutions';
 import { buildRestoredWalkthrough } from './restoredExamWalkthroughs';
 
 const answerCorrections = {
+  'past-2026-1-q15': () => '심볼릭 링크(소프트 링크)',
+  'past-2023-2-q16': () => '해시(Hash)',
   'past-2023-2-q4': (value) => value.replace('INSTER', 'INSERT'),
   'past-2023-3-q5': () => '->',
   'past-2023-3-q12': () => 'NAT (Network Address Translation)',

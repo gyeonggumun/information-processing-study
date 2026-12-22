@@ -136,6 +136,20 @@ try {
   assert.match(questionText('2025-1-q15'), /1 → 2 → \( ⑦ \)/);
   assert.match(answerText('2025-1-q15'), /\(7\) ③ → ④ → ⑤ → ② → ⑥$/);
   assert.equal(answerText('2023-2-q3'), '박영희\n박영희\n박영희');
+  for (const n of [5, 8, 11, 12, 18]) {
+    assert.match(questionText('2023-1-q' + n), /학습용으로 재구성한 보기/);
+  }
+  for (const [id, leak] of [['2023-1-q8', /트로이|바이러스|웜/], ['2023-1-q18', /외부|내부|개념/]]) {
+    const table = getRestoredProblemBlocks(restoredById(id)).find(b => b.type === 'table');
+    assert.doesNotMatch(table.rows.flat().join(' '), leak);
+  }
+  assert.doesNotMatch(questionText('2025-1-q14').split('생성 구조 행위')[0], /어댑터|Adapter/);
+  assert.doesNotMatch(questionText('2025-2-q2').split('[보기]')[0], /속성|Attribute/);
+  assert.match(questionText('2025-2-q4'), /현재 작업의 남은 실행 시간/);
+  assert.match(questionText('2023-2-q16'), /검색할 때도 같은 키/);
+  assert.doesNotMatch(questionText('2023-2-q16'), /동적으로 크기가 증가|index/);
+  assert.match(questionText('2023-2-q17'), /이 뷰에 의존하는 다른 뷰/);
+  assert.match(answerText('2026-1-q15'), /심볼릭 링크.*소프트 링크/);
   const split = restoredById('2023-3-q14').walkthrough;
   assert.equal(split.input, '2 3\n');
   assert.ok(questionText('2023-3-q14').replace(/ +\n/g, '\n').endsWith(split.expectedOutput));

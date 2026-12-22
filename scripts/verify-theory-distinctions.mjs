@@ -41,6 +41,7 @@ try {
   assert.deepEqual(getExamTheoryDistinctions({ id:'unknown',restored:true }),[], '알 수 없는 문항에 추측 연결 금지');
   const hash = id => getExamTheoryDistinctions(targets.find(q => q.id === id))[0];
   assert.equal(hash('similar-hash').name, '해싱과 충돌');
+  assert.equal(hash('past-2023-2-q16').name, '해싱과 충돌');
   assert.equal(hash('past-2026-2-q17').name, '암호학적 해시와 암호화');
   assert.notEqual(hash('similar-hash').contrast,hash('past-2026-2-q17').contrast, '해시 자료구조와 암호학적 해시를 문항별로 구별');
   const source = JSON.parse(readFileSync('src/data/restoredExamsSource.json','utf8')).flatMap(exam => exam.questions);
