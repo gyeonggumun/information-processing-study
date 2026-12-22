@@ -7,6 +7,8 @@ import { getCodeSolutionGuide } from '../src/lib/codeSolutionGuides.js';
 import { getSqlSolutionGuide } from '../src/lib/sqlSolutionGuide.js';
 import { buildCodeWalkthrough } from '../src/lib/codeWalkthrough.js';
 import { matchesWrittenAnswer } from '../src/lib/writtenAnswer.js';
+import { lessonById, practicalStudy } from '../src/data/practicalStudy.js';
+import { writtenLessons, writtenReplacements } from '../src/data/writtenLessons.js';
 import { getUnseenQuestions, practiceKey, summarizePracticeHistory } from '../src/lib/practiceHistory.js';
 import { summarizeWrongAnswers } from '../src/lib/wrongAnswers.js';
 
@@ -66,11 +68,35 @@ Object.values(code).forEach(bank => assert.equal(bank.length, 210));
 const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false } });
 try {
   const actual = await server.ssrLoadModule('/src/data/studyData.js');
-  assert.deepEqual(actual.practiceQuestions.map(q => q.id), written.map(q => q.id));
-  for (const type of Object.keys(code)) {
-    assert.deepEqual(actual.codeQuestions[type].map(q => q.id), code[type].map(q => q.id));
-    assert.deepEqual(actual.previousQuestions[type].map(q => q.id), oldCode[type].map(q => q.id));
+  const assigned = Object.values(writtenLessons).flatMap(levels => Object.values(levels).flat());
+  assert.deepEqual([...assigned, ...writtenReplacements.map(([id]) => id)].sort(), written.map(q => q.id).sort());
+  const covered = new Set();
+  for (const [type, [before, archived]] of Object.entries(groups)) {
+    const active = type === 'exam' ? actual.practiceQuestions : actual.codeQuestions[type];
+    const previous = actual.previousQuestions[type];
+    const removed = active.filter(q => q.replaces).map(q => q.replaces);
+    assert.deepEqual(active.map(q => q.replaces ?? q.id), before.map(q => q.id));
+    assert.deepEqual(previous.map(q => q.id).sort(), [...archived.map(q => q.id), ...removed].sort());
+    assert.equal(new Set([...active, ...previous].map(q => q.id)).size, active.length + previous.length);
+    assert.equal(new Set(active.map(q => type === 'exam' ? q.prompt : JSON.stringify([q.code, q.tables]))).size, active.length);
+    for (const [i, q] of active.entries()) {
+      assert(q.explanation && q.prompt && q.answerText, q.id);
+      if (type === 'exam') {
+        assert.equal(q.subject, before[i].subject);
+        assert(matchesWrittenAnswer(q, q.answerText), q.id);
+      } else {
+        assert.equal(q.language, type);
+        if (type === 'SQL') assert(q.steps.length >= 2, q.id);
+        else assert.equal(buildCodeWalkthrough(q).steps.length, q.trace.length, q.id);
+      }
+      assert(['하', '중', '상'].includes(q.difficulty), q.id);
+      assert(lessonById.has(q.lessonId), q.id);
+      covered.add(q.lessonId);
+    }
   }
-  assert.deepEqual(actual.previousQuestions.exam.map(q => q.id), oldWritten.map(q => q.id));
+  assert.equal(covered.size, lessonById.size);
+  for (const sections of Object.values(practicalStudy)) {
+    for (const lesson of sections.flatMap(section => section.lessons)) assert(covered.has(lesson.id), lesson.title);
+  }
 } finally { await server.close(); }
-console.log('PASS: 최종 랜덤 출제 1,441문항, 유형 교체 117개·신규 160개, 8항목별 추가 수·근거·주석·실제 페이지 연결·기존 풀이와 오답 보존');
+console.log('PASS: 실기 학습 카드 전체 연결, 랜덤 출제 1,441문항의 난이도·채점·주석·교체 전 오답 보존');

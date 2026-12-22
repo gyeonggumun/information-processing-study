@@ -4,6 +4,7 @@ import { cCodeQuestions as oldC, previousCCodeQuestions as archivedC } from './c
 import { javaCodeQuestions as oldJava, previousJavaCodeQuestions as archivedJava } from './javaCodeQuestions.js';
 import { pythonCodeQuestions as oldPython, previousPythonCodeQuestions as archivedPython } from './pythonCodeQuestions.js';
 import { sqlCodeQuestions as oldSQL, previousSqlCodeQuestions as archivedSQL } from './sqlCodeQuestions.js';
+import { curateCode } from './codeLessons.js';
 import { reviseRepeatedCode } from './codeVarietyRevisions.js';
 import { cProgram, javaProgram } from './additionalQuestionFactory.js';
 import { reviseQuestionQuality } from './questionQualityRevisions.js';
@@ -194,6 +195,10 @@ for (const [language, [bank, previous]] of Object.entries(inputs)) {
   codeQualityAudit.push(...quality.audit);
   codeSuitabilityAudit.push(...suitability.audit);
 }
+export const { current: studyCodeQuestions, archive: previousStudyCodeQuestions } = curateCode(
+  refreshedCodeQuestions, refreshedPreviousCodeQuestions, codeGuide, sqlGuide,
+);
+
 // 실제 출제·실행 검증·SQL 해설 표 생성이 동일한 최종 목록을 사용합니다.
-export const { C: cCodeQuestions, Java: javaCodeQuestions, Python: pythonCodeQuestions, SQL: sqlCodeQuestions } = refreshedCodeQuestions;
-export const { C: previousCCodeQuestions, Java: previousJavaCodeQuestions, Python: previousPythonCodeQuestions, SQL: previousSqlCodeQuestions } = refreshedPreviousCodeQuestions;
+export const { C: cCodeQuestions, Java: javaCodeQuestions, Python: pythonCodeQuestions, SQL: sqlCodeQuestions } = studyCodeQuestions;
+export const { C: previousCCodeQuestions, Java: previousJavaCodeQuestions, Python: previousPythonCodeQuestions, SQL: previousSqlCodeQuestions } = previousStudyCodeQuestions;

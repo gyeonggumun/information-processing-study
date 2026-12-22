@@ -40,12 +40,13 @@ try {
   console.log(JSON.stringify({questions:bank.size,issues:issues.length,counts,samples:issues.filter((item,i,all) => all.findIndex(other => other.word===item.word && other.context===item.context)===i).slice(0,12)},null,2));
   assert.equal(issues.length,0,'화면에 표시되는 문제·정답·해설의 검수 대상 오타');
 
+  const codeTexts = blocks => blocks.filter(b => b.type === 'code').map(b => b.text);
   let changed=0,codeChanged=0;
   for (const q of restoredExamQuestions) {
     const original=JSON.stringify(q.blocks);
     const display=getRestoredProblemBlocks(q);
     if (JSON.stringify(display)!==original) changed++;
-    if (display.some((b,i)=>b.type==='code'&&b.text!==q.blocks[i].text)) codeChanged++;
+    if (JSON.stringify(codeTexts(display)) !== JSON.stringify(codeTexts(q.blocks))) codeChanged++;
     assert.equal(JSON.stringify(q.blocks),original,`${q.id}: 복원 원본 보존`);
   }
   const find = id => restoredExamQuestions.find(q=>q.id===`past-${id}`);

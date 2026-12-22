@@ -58,7 +58,7 @@ function WrittenExamPanel({ question, onClose, onNext = onClose, onAttemptSaved,
   };
 
   return <section ref={panelRef} className="random-quiz panel wrong-retry-panel" aria-labelledby="wrong-exam-title">
-    <div className="code-practice-top"><span className="tag">{isRetry ? '기출문제 복습' : '필답형 랜덤 출제'}</span><button type="button" className="secondary-button" disabled={!reviewAttempt && submitted && saveStatus !== 'saved'} onClick={onClose}><ArrowLeft size={15} /> {closeLabel}</button></div>
+    <div className="code-practice-top"><span className="tag">{isRetry ? '기출문제 복습' : '필답형 랜덤 출제'}{question.difficulty && ` · 난이도 ${question.difficulty}`}</span><button type="button" className="secondary-button" disabled={!reviewAttempt && submitted && saveStatus !== 'saved'} onClick={onClose}><ArrowLeft size={15} /> {closeLabel}</button></div>
     <div className="code-practice-heading"><h2 id="wrong-exam-title" ref={headingRef} tabIndex={-1}>{submitted ? question.title : '필답형 문제'}</h2><p className="quiz-prompt">{question.prompt}</p></div>
     <form onSubmit={submit}>
       {!reviewAttempt && <div className={`written-answer-box${submitted ? correct ? ' correct' : ' wrong' : ''}`}>
