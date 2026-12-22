@@ -11,7 +11,7 @@ const javaCodeQuestions = archive ? previousJavaCodeQuestions : current;
 for (const level of archive ? [] : ['하', '중', '상']) {
   assert.equal(javaCodeQuestions.filter((q) => q.difficulty === level).length, { 하: 65, 중: 75, 상: 70 }[level]);
 }
-assert.equal(javaCodeQuestions.length, archive ? 48 : 210);
+assert.equal(javaCodeQuestions.length, archive ? 62 : 210);
 assert.equal(new Set(javaCodeQuestions.map((q) => q.id)).size, javaCodeQuestions.length);
 assert.equal(new Set(javaCodeQuestions.map((q) => q.code)).size, javaCodeQuestions.length);
 for (const q of javaCodeQuestions) {
@@ -27,7 +27,8 @@ const folder = resolve('node_modules/.cache/java-verifier');
 mkdirSync(folder, { recursive: true });
 const sourcePath = resolve(folder, 'Runner.java');
 const classes = javaCodeQuestions.map((q, index) =>
-  q.code.replace(/^import java\.util\.\*;\n\n/, '').replace('class Main {', 'class Q' + index + ' {'));
+  q.code.replace(/^import java\.util\.\*;\n\n/, '')
+    .replace(/"(?:\\.|[^"\\])*"|\bMain\b/g, token => token === 'Main' ? 'Q' + index : token));
 const calls = javaCodeQuestions.map((q, index) =>
   '        System.out.print("\\n@@' + q.id + '@@\\n"); Q' + index + '.main(args);').join('\n');
 writeFileSync(sourcePath, 'import java.util.*;\n\n' + classes.join('\n\n') +
@@ -43,4 +44,4 @@ for (let i = 0; i < sections.length; i += 2) {
   assert(isCodeOutputCorrect(sections[i + 1], question.answerText),
     question.id + ': 실제=' + sections[i + 1].trim() + ', 예상=' + question.answerText);
 }
-console.log(`Java ${archive ? '보관 48문항' : '하 65·중 75·상 70문항'}: 코드 컴파일·실행 출력·주석 풀이 검증 완료`);
+console.log(`Java ${archive ? '보관 ' + javaCodeQuestions.length + '문항' : '하 65·중 75·상 70문항'}: 코드 컴파일·실행 출력·주석 풀이 검증 완료`);

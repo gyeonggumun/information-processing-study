@@ -81,17 +81,22 @@ try {
     assert.equal(new Set(active.map(q => type === 'exam' ? q.prompt : JSON.stringify([q.code, q.tables]))).size, active.length);
     for (const [i, q] of active.entries()) {
       assert(q.explanation && q.prompt && q.answerText, q.id);
-      if (type !== 'exam') continue;
-      assert.equal(q.subject, before[i].subject);
-      assert(matchesWrittenAnswer(q, q.answerText), q.id);
+      if (type === 'exam') {
+        assert.equal(q.subject, before[i].subject);
+        assert(matchesWrittenAnswer(q, q.answerText), q.id);
+      } else {
+        assert.equal(q.language, type);
+        if (type === 'SQL') assert(q.steps.length >= 2, q.id);
+        else assert.equal(buildCodeWalkthrough(q).steps.length, q.trace.length, q.id);
+      }
       assert(['하', '중', '상'].includes(q.difficulty), q.id);
       assert(lessonById.has(q.lessonId), q.id);
       covered.add(q.lessonId);
     }
   }
-  for (const [subject, sections] of Object.entries(practicalStudy)) {
-    if (subject === 'programming') continue;
+  assert.equal(covered.size, lessonById.size);
+  for (const sections of Object.values(practicalStudy)) {
     for (const lesson of sections.flatMap(section => section.lessons)) assert(covered.has(lesson.id), lesson.title);
   }
 } finally { await server.close(); }
-console.log('PASS: 최종 랜덤 출제 1,441문항, 유형 교체 117개·신규 160개, 8항목별 추가 수·근거·주석·실제 페이지 연결·기존 풀이와 오답 보존');
+console.log('PASS: 실기 학습 카드 전체 연결, 랜덤 출제 1,441문항의 난이도·채점·주석·교체 전 오답 보존');
