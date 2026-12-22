@@ -14,7 +14,6 @@ import { lessonById } from '../src/data/practicalStudy.js';
 import { pickRestoredExamQuestion } from '../src/lib/restoredExamPractice.js';
 import { practiceKey, savePracticeAttempt } from '../src/lib/practiceHistory.js';
 import { summarizeWrongAnswers } from '../src/lib/wrongAnswers.js';
-import { isCodeOutputCorrect } from '../src/lib/codePractice.js';
 
 assert.equal(questions.length, 200);
 assert.equal(archived.length, 123);
@@ -25,6 +24,7 @@ const expectedLessons = [...lessonById.values()].filter(lesson =>
   lesson.references.some(ref => source.has('past-' + ref.replace('.', '-q'))));
 assert.deepEqual(new Set(questions.map(q => q.lessonId)), new Set(expectedLessons.map(lesson => lesson.id)));
 const normalize = text => text.replace(/\s/gu, '');
+const outputLines = text => text.trim().replace(/[ \t]*\r?\n/g, '\n');
 const lookup = new Map(questions.map(q => [practiceKey('exam', q.id), q]));
 for (const [language, count] of Object.entries({ '이론·계산': 100, C: 38, Java: 32, Python: 15, SQL: 15 })) {
   const bank = questions.filter(q => q.language === language);
@@ -49,6 +49,14 @@ for (const [language, count] of Object.entries({ '이론·계산': 100, C: 38, J
     if (['C', 'Java', 'Python'].includes(language)) {
       assert.equal(q.trace.length, q.anchors.length);
       assert(q.solutionBlocks[0].text.includes('[01]'), `${q.id}: 주석 풀이`);
+      const annotated = q.solutionBlocks[0].text.split('\n');
+      const comment = /^\s*(?:\/\/|#) \[\d+\] /;
+      assert.equal(annotated.filter(line => !comment.test(line)).join('\n'), q.code, q.id);
+      assert.equal(annotated.filter(line => comment.test(line)).length, q.steps.length, q.id);
+      if (!q.prompt) {
+        assert.equal(q.blocks.at(-1).text, q.code, q.id);
+        assert.equal(q.answer, q.output ?? q.answer, q.id);
+      }
       assert(q.anchors.every(anchor => q.code.includes(anchor)), `${q.id}: 주석 위치 누락`);
     }
     const attempt = { id: 'test', user_id: 'test-user', practice_type: 'exam', question_id: q.id, is_correct: false, created_at: '2026-10-23T00:00:00Z' };
@@ -103,7 +111,7 @@ if (process.argv.includes('--execute')) {
   const python = questions.filter(q => q.language === 'Python');
   const runner = 'import contextlib,io,json,sys\noutputs=[]\nfor code in json.load(sys.stdin):\n stream=io.StringIO()\n with contextlib.redirect_stdout(stream):\n  exec(compile(code,"<similar-question>","exec"),{})\n outputs.append(stream.getvalue())\njson.dump(outputs,sys.stdout)';
   const outputs = JSON.parse(execFileSync('python', ['-c', runner], { input: JSON.stringify(python.map(q => q.code)), encoding: 'utf8', timeout: 30000 }));
-  python.forEach((q, i) => assert(isCodeOutputCorrect(outputs[i], q.output ?? q.answer), `${q.id}: ${outputs[i]} / ${q.output ?? q.answer}`));
+  python.forEach((q, i) => assert.equal(outputLines(outputs[i]), outputLines(q.output ?? q.answer), q.id));
   const folder = resolve('node_modules/.cache/similar-exams'); mkdirSync(folder, { recursive: true });
   const java = questions.filter(q => q.language === 'Java');
   const errorCase = java.find(q => q.ref === '2023-3-q13');
@@ -120,7 +128,7 @@ if (process.argv.includes('--execute')) {
     for (let i = 0; i < bank.length; i++) {
       const expected = bank[i].output ?? bank[i].answer;
       assert.equal(parts[i * 2], bank[i].id);
-      assert(isCodeOutputCorrect(parts[i * 2 + 1], expected), `${bank[i].id}: ${parts[i * 2 + 1]} / ${expected}`);
+      assert.equal(outputLines(parts[i * 2 + 1]), outputLines(expected), bank[i].id);
     }
   }
   check(execFileSync('java', ['-cp', folder, 'Runner'], { encoding: 'utf8', timeout: 30000 }), java);

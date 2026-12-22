@@ -65,8 +65,8 @@ export const reviewCode = [
     q[r] = 9;
     for (int i = 0; i < 3; i++)
         printf("%d ", q[(f + i) % 3]);`),
-    ["인덱스 0과 1에 각각 2와 4를 넣고 r은 2가 됩니다.","맨 앞의 2를 제거한 뒤 다음 삭제 위치는 1입니다.","2번 칸에 7을 넣고 나머지 연산으로 r이 0에 돌아옵니다.","배열의 물리적 순서가 아닌 1, 2, 0번 칸을 읽어 4 7 9가 됩니다."],
-    ["q[r++] = 2; q[r++] = 4;","f = (f + 1) % 3;","q[r] = 7; r = (r + 1) % 3;","printf(\"%d \", q[(f + i) % 3]);"]],
+    ["인덱스 0과 1에 각각 2와 4를 넣고 r은 2가 됩니다.","맨 앞의 2를 제거한 뒤 다음 삭제 위치는 1입니다.","2번 칸에 7을 넣고 나머지 연산으로 r이 0에 돌아옵니다.","0번 칸을 9로 덮어써 배열은 [9, 4, 7]이 됩니다.","f=1에서 시작합니다. (f+i)%3이 1, 2, 0 순서가 되므로 출력은 4 7 9입니다."],
+    ["q[r++] = 2; q[r++] = 4;","f = (f + 1) % 3;","q[r] = 7; r = (r + 1) % 3;","q[r] = 9;","printf(\"%d \", q[(f + i) % 3]);"]],
   ['2025-2-q14', '상', 'C', '3 7 10',
     cProgram(`    int n = 4;
     Box a = {3, &n}, b = a;
@@ -91,7 +91,7 @@ export const reviewCode = [
         s[4-i] = t;
     }
     printf("%s", s);`),
-    ["양쪽 끝을 향한 인덱스를 짝짓습니다. 이번 회전의 왼쪽 값은 t에 보존합니다.","첫 교환은 EBCDA, 다음 교환은 EDCBA입니다. 가운데 C는 유지됩니다."],
+    ["양쪽 끝에서 시작해 가운데로 이동하며 i와 4−i를 짝짓습니다. 이번 회전의 왼쪽 값은 t에 보존합니다.","첫 교환은 EBCDA, 다음 교환은 EDCBA입니다. 가운데 C는 유지됩니다."],
     ["s[i] = s[4-i];","s[4-i] = t;"]],
   ['2025-1-q11', '상', 'C', '8 5',
     cProgram(`    int m[][2] = {{1,2},{3,4},{5,6}};
@@ -127,7 +127,7 @@ export const reviewCode = [
     n = n * 2 + x;
     return n;
 }`),
-    ["첫 호출에서만 1로 초기화합니다. 반환해도 n의 값은 남아 있습니다.","인자가 1, 2, -7 순이므로 n은 3, 8, 9로 바뀝니다.","a와 b는 앞선 반환값을 복사해 두었으므로 그대로 3과 8입니다."],
+    ["static 지역 변수 n은 1로 한 번만 초기화되고 함수가 끝난 뒤에도 값이 유지됩니다.","호출마다 직전 n을 두 배로 만든 뒤 인자를 더합니다. 1×2+1=3, 3×2+2=8, 8×2−7=9입니다.","a와 b는 앞선 반환값을 복사해 두었으므로 그대로 3과 8입니다."],
     ["static int n = 1;","n = n * 2 + x;","printf(\"%d %d %d\", a, b, next(-7));"]],
   ['2024-3-q12', '상', 'C', '9 2',
     cProgram(`    N c = {7, NULL}, b = {2, &c}, a = {4, &b};
@@ -242,8 +242,8 @@ void transfer(Account *p, Account *q, int n) {
         }
     }
     printf("%d", sum);`),
-    ["마지막 입력 0은 이 분기에서 2만 더한 뒤 종료합니다.","첫 입력 1은 4를 더한 뒤 break가 없어 아래 분기까지 실행합니다.","첫 회전은 7, 두 번째는 3을 더합니다. 마지막 2까지 합하면 12입니다."],
-    ["case 0: sum += 2; break;","case 1: sum += 4;","case 2: sum += 3; break;"]],
+    ["첫 원소 1에서는 4를 더합니다. break가 없어 case 2로 이어집니다.","첫 회전에서는 3을 더해 합이 7이 됩니다. 다음 원소 2는 이 분기로 바로 들어와 3만 더하므로 합은 10입니다.","마지막 원소 0에서는 2를 더해 합이 12가 됩니다. break로 switch를 빠져나옵니다."],
+    ["case 1: sum += 4;","case 2: sum += 3; break;","case 0: sum += 2; break;"]],
   ['2023-2-q7', '중', 'C', '6',
     cProgram(`    int c = 0;
     for (int i = 1; i <= 4; i++)
@@ -271,7 +271,7 @@ void transfer(Account *p, Account *q, int n) {
         int t = a[m]; a[m] = a[i]; a[i] = t;
     }
     for (int i = 0; i < 5; i++) printf("%d ", a[i]);`),
-    ["매 회전 아직 정렬하지 않은 구간에서 최솟값의 위치를 찾습니다.","첫 회전은 9와 1을, 둘째 회전은 4와 2를 교환합니다. 나머지 구간은 정렬하지 않습니다."],
+    ["a[j]가 현재 최솟값 a[m]보다 작을 때만 m을 j로 바꾸므로 조건식은 a[j] < a[m]입니다.","첫 회전에서 9와 1을 바꾸면 [1, 4, 7, 9, 2]입니다. 둘째 회전에서 4와 2를 바꾸면 [1, 2, 7, 9, 4]가 되고 반복이 끝납니다."],
     ["if (a[j] < a[m]) m = j;","int t = a[m]; a[m] = a[i]; a[i] = t;"]],
   ['2023-1-q9', '하', 'C', '6 1',
     cProgram(`    unsigned int x = 0x35;
@@ -314,7 +314,7 @@ void transfer(Account *p, Account *q, int n) {
     static class PrintJob implements Job {
         public void run(int n) { System.out.print("S" + (n+2)); }
     }`),
-    ["구현 클래스에서 전달받은 값에 2를 더한 뒤 S와 연결합니다.","선언은 인터페이스형이지만 실제 객체는 PrintJob이므로 3을 넘겨 S5를 출력합니다."],
+    ["Job은 인터페이스이고 PrintJob은 클래스이므로 implements로 구현을 선언합니다. 메서드는 전달받은 값에 2를 더한 뒤 S와 연결합니다.","선언은 인터페이스형이지만 실제 객체는 PrintJob이므로 3을 넘겨 S5를 출력합니다."],
     ["public void run(int n) { System.out.print(\"S\" + (n+2)); }","j.run(3);"]],
   ['2025-3-q12', '중', 'Java', '20 7',
     javaProgram(`        Tile a = new Tile(4);
@@ -324,7 +324,7 @@ void transfer(Account *p, Account *q, int n) {
         Tile(int w) { this(w, w+1); }
         Tile(int w, int h) { this.w = w; this.h = h; }
     }`),
-    ["인수가 하나이면 같은 클래스의 두 인수 생성자에 4와 5를 보냅니다.","첫 객체는 가로와 세로를 곱해 20, 둘째 객체는 더해서 7입니다."],
+    ["new Tile(4)는 this(4, 5)로 두 인수 생성자를 호출하므로 a.w=4, a.h=5입니다.","b는 new Tile(2, 5)로 만듭니다. 출력식은 a의 두 필드를 곱하고 b의 두 필드를 더하므로 4×5=20과 2+5=7을 출력합니다."],
     ["Tile(int w) { this(w, w+1); }","System.out.print(a.w*a.h + \" \" + (b.w+b.h));"]],
   ['2025-2-q5', '상', 'Java', '9 3',
     javaProgram(`        Box a = new Box(), b = new Box();
@@ -357,8 +357,8 @@ void transfer(Account *p, Account *q, int n) {
         static String tag() { return "D"; }
         String name() { return "C"; }
     }`),
-    ["인스턴스 메서드 name은 재정의되므로 실제 객체에서 C를 가져옵니다.","static인 tag는 선언 타입 Base를 기준으로 A를 선택합니다. 뒤에 C를 이어 붙입니다."],
-    ["String name() { return \"C\"; }","System.out.print(x.tag() + x.name());"]],
+    ["x의 선언 타입은 Base이고 실제 객체는 Child입니다. 두 형식의 메서드 선택 기준이 다릅니다.","왼쪽 x.tag()는 정적 메서드라 선언 타입 Base에서 A를 얻습니다. 오른쪽 x.name()은 실제 객체 Child에서 C를 얻어 AC를 출력합니다."],
+    ["Base x = new Child();","System.out.print(x.tag() + x.name());"]],
   ['2025-2-q15', '상', 'Java', '7 2 9',
     javaProgram(`        Box[] a = {new Box(3), new Box(2)};
         Box[] b = a.clone();
@@ -377,7 +377,7 @@ void transfer(Account *p, Account *q, int n) {
         } finally {
             System.out.print("D");
         }`),
-    ["배열의 유효 인덱스는 0뿐입니다. 인수를 계산하다 예외가 발생해 숫자는 출력되지 않습니다.","배열 범위 예외는 이 예외의 하위 타입이므로 F를 출력합니다.","예외가 처리된 뒤에도 finally를 실행해 D를 덧붙입니다."],
+    ["먼저 A를 출력합니다. 배열의 유효 인덱스는 0뿐입니다. 인수를 계산하다 예외가 발생해 숫자는 출력되지 않습니다.","ArrayIndexOutOfBoundsException은 IndexOutOfBoundsException의 하위 타입이므로 catch에서 F를 출력합니다.","예외가 처리된 뒤에도 finally를 실행해 D를 덧붙입니다."],
     ["System.out.print(a[1]);","System.out.print(\"F\");","System.out.print(\"D\");"]],
   ['2025-1-q13', '상', 'Java', '0:7',
     javaProgram(`        new Q();`, `    static class P {
@@ -465,8 +465,8 @@ void transfer(Account *p, Account *q, int n) {
         show(n+1);
         System.out.print(n);
     }`),
-    ["재귀 호출을 시작하기 전에 1, 2, 3 순으로 출력합니다.","4에서 즉시 돌아온 뒤 대기 중인 호출을 역순으로 마쳐 3, 2, 1이 이어집니다."],
-    ["System.out.print(n);","System.out.print(n);"]],
+    ["각 호출에서 n을 먼저 출력하고 다음 호출로 들어갑니다. show(1)부터 show(3)까지 123이 찍힙니다.","show(4)는 출력 없이 돌아옵니다. 이 호출문 아래의 두 번째 print가 show(3), show(2), show(1) 순으로 실행되어 321이 붙습니다. 전체 출력은 123321입니다."],
+    ["System.out.print(n);","show(n+1);"]],
   ['2024-2-q20', '중', 'Java', 'BADC',
     javaProgram(`        String s = "ABCD";
         String out = "";
@@ -536,7 +536,7 @@ void transfer(Account *p, Account *q, int n) {
 a = s[2:8:2]
 b = s[-1:0:-4]
 print(a, b)`,
-    ["인덱스 2, 4, 6의 I, D, T를 차례로 뽑아 IDT가 됩니다.","끝의 9부터 인덱스 5와 1까지 읽어 T, 밑줄, U를 이어 붙입니다."],
+    ["인덱스 2, 4, 6의 I, D, T를 차례로 뽑아 IDT가 됩니다.","시작 위치 −1은 마지막 문자인 인덱스 9입니다. 4칸씩 거슬러 9, 5, 1의 문자 T, 밑줄, U를 읽어 T_U가 됩니다."],
     ["a = s[2:8:2]","b = s[-1:0:-4]"]],
   ['2026-1-q14', '상', 'Python', '5 2 7',
     `a = [[2], [5]]
@@ -545,7 +545,7 @@ b[0][0] += 3
 b[1] = [7]
 a[1].append(9)
 print(a[0][0], len(a[1]), b[1][0])`,
-    ["바깥 리스트만 복사하므로 a와 b의 각 안쪽 리스트는 공유합니다.","공유하는 첫째 행의 원소가 2에서 5로 바뀌어 a에도 반영됩니다.","둘째 행은 b가 새로 대입해 분리됐습니다. a만 길이가 2가 되고 b에는 7만 남습니다."],
+    ["바깥 리스트만 복사하므로 a와 b의 각 안쪽 리스트는 공유합니다.","공유하는 첫째 행의 원소가 2에서 5로 바뀌어 a에도 반영됩니다.","b[1]을 [7]로 교체한 뒤 a[1]에만 9를 추가합니다. a[1]은 [5, 9]라 길이가 2이고 b[1]은 [7]입니다. 두 바깥 리스트의 길이는 처음부터 2입니다."],
     ["b = a[:]","b[0][0] += 3","a[1].append(9)"]],
   ['2025-3-q9', '중', 'Python', '6 9 12',
     `m = [[1, 2, 3], [5, 7, 9]]
