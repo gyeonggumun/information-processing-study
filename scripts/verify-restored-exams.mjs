@@ -130,6 +130,15 @@ try {
   assert.equal(getUnseenQuestions(restoredExams[0].questions, 'exam', new Set([`exam:${first.id}`])).length, 19);
   assert.equal(summarizeWrongAnswers([attempt], lookup).pending[0].question.id, first.id);
   assert.equal(summarizeWrongAnswers([{ ...attempt, is_correct: true }, attempt], lookup).resolvedCount, 1);
+  const restoredById = id => restoredExamQuestions.find(q => q.id === 'past-' + id);
+  const questionText = id => getRestoredProblemBlocks(restoredById(id)).map(b => b.text ?? b.rows?.flat().join(' ')).join('\n');
+  const answerText = id => restoredById(id).answerBlocks.map(b => b.text).join('\n');
+  assert.match(questionText('2025-1-q15'), /1 → 2 → \( ⑦ \)/);
+  assert.match(answerText('2025-1-q15'), /\(7\) ③ → ④ → ⑤ → ② → ⑥$/);
+  assert.equal(answerText('2023-2-q3'), '박영희\n박영희\n박영희');
+  const split = restoredById('2023-3-q14').walkthrough;
+  assert.equal(split.input, '2 3\n');
+  assert.ok(questionText('2023-3-q14').replace(/ +\n/g, '\n').endsWith(split.expectedOutput));
   const fixed = restoredExamQuestions.find(q => q.id === 'past-2023-2-q4');
   assert.ok(fixed.answerBlocks[0].text.startsWith('INSERT INTO'));
   assert.ok(restoredExamQuestions.find(q => q.id === 'past-2023-3-q5').answerBlocks[0].text === '->');

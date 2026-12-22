@@ -116,13 +116,14 @@ if (process.argv.includes('--display')) {
 if (process.argv.includes('--execute')) {
   const folder = resolve('node_modules/.cache/restored-walkthroughs');
   mkdirSync(folder, { recursive: true });
+  const formatOutput = value => value.trim().replace(/[ \t]*\r?\n/g, '\n');
   const expected = q => q.walk.expectedOutput ?? q.answerBlocks.filter(b => b.type === 'text').map(b => b.text).join('\n');
   const python = bank.filter(q => q.walk.language === 'Python');
   const runner = 'import ast,contextlib,io,json,sys\noutputs=[]\nfor item in json.load(sys.stdin):\n stream=io.StringIO()\n saved=sys.stdin\n sys.stdin=io.StringIO(item["input"])\n try:\n  with contextlib.redirect_stdout(stream):\n   exec(compile(item["code"],"<restored-question>","exec"),{})\n finally:\n  sys.stdin=saved\n result=stream.getvalue()\n outputs.append(sorted(ast.literal_eval(result)) if item["kind"]=="set" else result)\njson.dump(outputs,sys.stdout,ensure_ascii=True)';
   const outputs = JSON.parse(execFileSync('python', ['-c', runner], { input: JSON.stringify(python.map(q => ({ code: q.walk.annotatedCode, input: q.walk.input, kind: q.walk.kind }))), env: { ...process.env, PYTHONUTF8: '1' }, encoding: 'utf8', timeout: 30000 }));
   for (const [i,q] of python.entries()) {
     if (q.walk.kind === 'set') assert.deepEqual(new Set(outputs[i]), new Set(['한국','중국','베트남','홍콩','태국']), q.id);
-    else assert.equal(normalize(outputs[i]), normalize(expected(q)), `${q.id}: Python 결과`);
+    else assert.equal(formatOutput(outputs[i]), formatOutput(expected(q)), `${q.id}: Python 결과`);
   }
   console.log(`PASS: Python ${python.length}문항 주석 포함 코드 실행(입력·집합 포함)`);
 
@@ -144,7 +145,7 @@ if (process.argv.includes('--execute')) {
   function check(output, items) {
     const parts = output.split(/\r?\n@@([\w-]+)@@\r?\n/u).slice(1);
     assert.equal(parts.length, items.length * 2);
-    items.forEach((q,i) => { assert.equal(parts[i*2],q.id); assert.equal(normalize(parts[i*2+1]),normalize(expected(q)),`${q.id}: 실행 결과`); });
+    items.forEach((q,i) => { assert.equal(parts[i*2],q.id); assert.equal(formatOutput(parts[i*2+1]),formatOutput(expected(q)),`${q.id}: 실행 결과`); });
   }
   check(execFileSync('java', ['-Dfile.encoding=UTF-8','-cp',folder,'Runner'], { encoding: 'utf8', timeout: 30000 }), java);
   const errorQuestion = bank.find(q => q.walk.kind === 'compile-error');
@@ -165,7 +166,11 @@ if (process.argv.includes('--execute')) {
   const input = c.map(q => q.walk.input).join('');
   for (const opt of ['-O0','-O2']) {
     const exe = resolve(folder,`restored-${opt.slice(1)}.exe`);
-    execFileSync(resolve('node_modules/.cache/c-verifier/zig-x86_64-windows-0.15.2/zig.exe'), ['cc','-std=c11','-fexec-charset=UTF-8',opt,cFile,'-o',exe],{ timeout:120000,stdio:'pipe' });
+    if (process.argv.includes('--msvc')) {
+      execFileSync('cl', ['/nologo', '/utf-8', '/std:c11', '/D_CRT_SECURE_NO_WARNINGS', opt === '-O0' ? '/Od' : '/O2', cFile, `/Fe${exe}`], { cwd: folder, timeout: 120000, stdio: 'pipe' });
+    } else {
+      execFileSync(resolve('node_modules/.cache/c-verifier/zig-x86_64-windows-0.15.2/zig.exe'), ['cc','-std=c11','-fexec-charset=UTF-8',opt,cFile,'-o',exe],{ timeout:120000,stdio:'pipe' });
+    }
     check(execFileSync(exe,[],{ input,encoding:'utf8',timeout:10000 }),c);
   }
   console.log(`PASS: C ${c.length}문항 주석 포함 코드 O0/O2 실행 + 제어 흐름 1문항 별도 구분`);
