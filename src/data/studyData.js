@@ -1,5 +1,5 @@
 import { additionalSoftwareDesignMaterials } from './softwareDesignMaterials';
-import { refreshedCodeQuestions, refreshedPreviousCodeQuestions } from './practicalRefreshCode';
+import { studyCodeQuestions, previousStudyCodeQuestions } from './practicalRefreshCode';
 import { additionalSoftwareDevelopmentMaterials } from './softwareDevelopmentMaterials';
 import { additionalDatabaseMaterials } from './databaseMaterials';
 import { additionalProgrammingMaterials } from './programmingMaterials';
@@ -168,10 +168,10 @@ export const { current: practiceQuestions, archive: previousWritten } = curateWr
 );
 // 구버전 ID는 과거 풀이·오답 복습용으로만 유지하고 일반 랜덤 출제에는 포함하지 않습니다.
 export const previousQuestions = {
-  exam: previousWritten, ...refreshedPreviousCodeQuestions,
+  exam: previousWritten, ...previousStudyCodeQuestions,
 };
 
-export const codeQuestions = refreshedCodeQuestions;
+export const codeQuestions = studyCodeQuestions;
 
 export const practiceStats = [
   { label: '기출문제', solved: 24, correct: 18, color: 'blue' },
