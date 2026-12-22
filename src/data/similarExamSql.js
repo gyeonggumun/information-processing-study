@@ -22,13 +22,15 @@ for (let v = 0; v < 5; v++) {
     const ids = xs.map((n, j) => [n, j + 1]).filter(([n]) => n < x).map(([, id]) => id);
     const values = ys.filter(([id]) => ids.includes(id)).map(([, y]) => y);
     const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
-    return { id: i + 1, x, values, avg, ok: avg !== null && (op === '>' ? x > avg : x < avg) };
+    // 판정에는 원래 평균을 쓰고, 해설 표에만 소수 둘째 자리까지 표시합니다.
+    const displayAvg = avg === null ? null : Number(avg.toFixed(2));
+    return { id: i + 1, x, values, displayAvg, ok: avg !== null && (op === '>' ? x > avg : x < avg) };
   });
   const accepted = details.filter(d => d.ok).length;
   add('correlated', v, '2026-2-q13', '중첩 상관 질의', [table('A', ['id', 'x'], xs.map((x, i) => [i + 1, x])), table('B', ['id', 'y'], ys)],
-    `SELECT COUNT(*) AS result FROM A\nWHERE x ${op} (\n    SELECT AVG(y) FROM B\n    WHERE B.id IN (\n        SELECT P.id FROM A P WHERE P.x < A.x\n    )\n);`, ['result'], [[accepted]],
-    ['바깥 A의 한 행을 고정한 뒤 그 x보다 작은 P.x의 id들을 찾습니다. 해당 id를 가진 B의 모든 행이 평균 계산에 들어가며 같은 id의 두 행도 따로 계산합니다.', ...details.map(d => `A.id=${d.id}, x=${d.x}: y=[${d.values.join(', ')}], 평균=${d.avg ?? 'NULL'}, 비교 결과=${d.avg === null ? 'UNKNOWN' : d.ok ? '참' : '거짓'}입니다.`), `빈 집합의 AVG는 0이 아니라 NULL이며 비교가 UNKNOWN이어서 통과하지 않습니다. 참인 행 ${accepted}개를 셉니다.`],
-    { solutionTables: [table('바깥 행별 판정', ['id', 'x', '평균', '통과'], details.map(d => [d.id, d.x, d.avg, d.ok ? 'O' : 'X']))] });
+    `SELECT COUNT(*) AS result FROM A\nWHERE x ${op} (\n    SELECT AVG(1.0 * y) FROM B\n    WHERE B.id IN (\n        SELECT P.id FROM A P WHERE P.x < A.x\n    )\n);`, ['result'], [[accepted]],
+    ['바깥 A의 한 행을 고정한 뒤 그 x보다 작은 P.x의 id들을 찾습니다. 해당 id를 가진 B의 모든 행이 평균 계산에 들어가며 같은 id의 두 행도 따로 계산합니다.', ...details.map(d => `A.id=${d.id}, x=${d.x}: y=[${d.values.join(', ')}], 평균=${d.displayAvg ?? 'NULL'}, 비교 결과=${d.displayAvg === null ? 'UNKNOWN' : d.ok ? '참' : '거짓'}입니다.`), `평균은 표시할 때만 소수 둘째 자리까지 반올림합니다. 비교에는 반올림 전 값을 씁니다. 빈 집합의 AVG는 NULL이어서 비교 결과가 UNKNOWN이면 통과하지 않습니다. 참인 행 ${accepted}개를 셉니다.`],
+    { solutionTables: [table('바깥 행별 판정', ['id', 'x', '평균', '통과'], details.map(d => [d.id, d.x, d.displayAvg, d.ok ? 'O' : 'X']))] });
 
   const names = ['박', '김', '이', '최', '정'], prefix = names[v];
   const rows = [[210 + v * 10, `${prefix}하늘`, 'SW'], [212 + v * 10, '강민수', 'DB'], [214 + v * 10, `${prefix}지우`, 'NET'], [216 + v * 10, '오서준', 'SW']];
@@ -36,8 +38,8 @@ for (let v = 0; v < 5; v++) {
   const ordered = rows.filter(r => r[1].startsWith(prefix)).sort((a, b) => order === 'ASC' ? a[0] - b[0] : b[0] - a[0]);
   const code = 'SELECT id, name FROM Student\nWHERE name LIKE ①\nORDER BY id ②;';
   add('like', v, '2026-2-q12', 'SQL 빈칸', [table('Student', ['id', 'name', 'dept'], rows)], code, ['id', 'name'], ordered.map(r => r.slice(0, 2)),
-    [`성명이 '${prefix}'로 시작하도록 LIKE '${prefix}%'를 사용합니다. %는 뒤에 오는 0개 이상의 문자를 뜻합니다.`, `학번을 ${order === 'ASC' ? '오름차순' : '내림차순'}으로 정렬하는 키워드는 ${order}입니다.`, `조건을 만족하는 두 학생의 학번 순서는 ${ordered.map(r => r[0]).join('→')}이며 아래 표가 완성된 조회 결과입니다.`],
-    { prompt: `Student에서 성명이 '${prefix}'로 시작하는 학생을 조회하고 id ${order === 'ASC' ? '오름차순' : '내림차순'}으로 정렬한다. ①, ②를 순서대로 쓰시오.`, answer: `① '${prefix}%' ② ${order}`, verificationSql: `SELECT id, name FROM Student WHERE name LIKE '${prefix}%' ORDER BY id ${order};` });
+    [`LIKE '${prefix}%'에서 첫 글자는 반드시 '${prefix}'입니다. 뒤의 %는 문자가 없거나 하나 이상 이어져도 된다는 뜻입니다.`, `학번을 ${order === 'ASC' ? '오름차순' : '내림차순'}으로 정렬하는 키워드는 ${order}입니다.`, `조건을 만족하는 두 학생의 학번 순서는 ${ordered.map(r => r[0]).join('→')}이며 아래 표가 완성된 조회 결과입니다.`],
+    { prompt: `Student에서 이름의 첫 글자가 '${prefix}'인 학생을 조회하고 id 기준 ${order === 'ASC' ? '오름차순' : '내림차순'}으로 정렬한다. ①, ②를 순서대로 쓰시오.`, answer: `① '${prefix}%' ② ${order}`, verificationSql: `SELECT id, name FROM Student WHERE name LIKE '${prefix}%' ORDER BY id ${order};` });
 
   const threshold = 70 + v * 3;
   const scores = [['DB', 60 + v], ['DB', 90 + v], ['OS', 80 + v * 2], ['OS', 90 + v], ['NET', 50 + v], ['NET', 65 + v]];

@@ -89,20 +89,45 @@ for (const q of questions.filter(q => q.language === 'SQL')) {
       const columns = t.columns.map((col, i) => `"${col}" ${t.rows.some(r => typeof r[i] === 'string') ? 'TEXT' : 'INTEGER'}`).join(',');
       db.exec(`CREATE TABLE "${t.name}"(${columns}); INSERT INTO "${t.name}" VALUES ${t.rows.map(r => `(${r.map(literal).join(',')})`).join(',')};`);
     }
-    const statements = (q.verificationSql || q.code).split(';').map(s => s.trim()).filter(Boolean);
+    let sql = q.blocks.at(-1).text;
+    if (q.verificationSql) {
+      const [, first, second] = q.answer.match(/^① (.+) ② (.+)$/u);
+      sql = sql.replace('①', first).replace('②', second);
+      assert.equal(normalize(sql), normalize(q.verificationSql), q.id);
+    }
+    const statements = sql.split(';').map(s => s.trim()).filter(Boolean);
     statements.slice(0, -1).forEach(sql => db.exec(sql));
-    const rows = db.prepare(statements.at(-1)).all().map(row => Object.values(row));
+    const result = db.prepare(statements.at(-1)).all();
+    assert.deepEqual(Object.keys(result[0]), q.resultColumns, q.id);
+    const rows = result.map(Object.values);
+    if (!q.verificationSql) {
+      assert.equal(q.answerBlocks[0].text, rows.map(row => row.map(x => x ?? 'NULL').join(' | ')).join('\n'), q.id);
+    }
     assert.deepEqual(rows, q.resultRows, `${q.id}: 실제 SQL 결과`);
     assert.deepEqual(q.solutionBlocks.at(-1).rows.slice(1), rows.map(r => r.map(x => x === null ? 'NULL' : String(x))));
-    if (q.key.startsWith('sql-view-')) assert.deepEqual(db.prepare('SELECT name,total FROM Sales ORDER BY name').all().map(Object.values), q.solutionTables[1].rows);
-    if (q.key.startsWith('sql-join-average-')) assert.deepEqual(db.prepare('SELECT s.id,s.name,s.dept_id,d.budget FROM Staff s JOIN Dept d ON s.dept_id=d.id ORDER BY s.id').all().map(Object.values), q.solutionTables[0].rows);
     const intermediate = {
+      'sql-view-1': [
+        'SELECT c.id,c.name,o.amount FROM Client c JOIN Orders o ON c.id=o.client_id ORDER BY o.id',
+        'SELECT name,total FROM Sales ORDER BY name',
+      ],
+      'sql-join-average-1': [
+        'SELECT s.id,s.name,s.dept_id,d.budget FROM Staff s JOIN Dept d ON s.dept_id=d.id ORDER BY s.id',
+        'SELECT s.id,s.name,s.dept_id,d.budget FROM Staff s JOIN Dept d ON s.dept_id=d.id WHERE d.budget > (SELECT AVG(budget) FROM Dept) ORDER BY s.id',
+      ],
+      'sql-group-1': 'SELECT subject, MIN(score), MAX(score), AVG(score) FROM Result GROUP BY subject ORDER BY subject',
+      'sql-correlated-1': `WITH means AS (
+        SELECT a.id, a.x, AVG(b.y) AS mean FROM A a
+        LEFT JOIN A p ON p.x < a.x LEFT JOIN B b ON b.id = p.id
+        GROUP BY a.id, a.x
+      ) SELECT id, x, ROUND(mean, 2), CASE WHEN x > mean THEN 'O' ELSE 'X' END FROM means ORDER BY id`,
       'review-2026-2-q14': 'SELECT A.id, A.n, B.id AS bid, B.v FROM A LEFT JOIN B ON A.id=B.id ORDER BY A.id,B.v',
       'review-2025-1-q7': 'SELECT W.id,W.name,B.pay FROM Worker W JOIN Bonus B ON W.id=B.id ORDER BY W.id,B.pay',
       'review-2024-3-q3': 'SELECT E.id,E.dept,T.hours FROM Emp E JOIN Task T ON E.dept=T.dept ORDER BY E.id,T.hours',
       'review-2023-3-q6': 'SELECT v FROM X UNION SELECT v FROM Y ORDER BY v',
     }[q.key];
-    if (intermediate) assert.deepEqual(db.prepare(intermediate).all().map(Object.values), q.solutionTables[0].rows, q.id);
+    const checks = Array.isArray(intermediate) ? intermediate : intermediate ? [intermediate] : [];
+    assert.equal(checks.length, q.solutionTables?.length ?? 0, q.id);
+    checks.forEach((statement, i) => assert.deepEqual(db.prepare(statement).all().map(Object.values), q.solutionTables[i].rows, q.id));
   } finally { db.close(); }
 }
 console.log('PASS: SQL 15문항 실제 실행, 빈칸 완성 SQL, JOIN·VIEW 중간 표·최종 결과 표');
