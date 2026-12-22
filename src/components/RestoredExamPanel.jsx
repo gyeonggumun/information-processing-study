@@ -72,6 +72,9 @@ function RestoredQuestion({ question, onClose, onNext = onClose, onAttemptSaved,
       {!revealed && <button type="submit" className="primary-button" disabled={!answer.trim()}>정답·해설 확인 <ArrowRight size={15} /></button>}
     </form>}
     {revealed && <div className="restored-solution" aria-live="polite">
+      {question.similar && question.lessonTitle && <p className="restored-correction">
+        <b>복습 주제</b> {question.lessonTitle} · 난이도 {question.difficulty}
+      </p>}
       {question.correction && <p className="restored-correction"><b>복원 자료 검수 안내</b> {question.correction}</p>}
       <h3>정답 / 예시 답안</h3><RestoredBlocks blocks={question.answerBlocks} answer />
       <AnswerConceptNotes question={question} />

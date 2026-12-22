@@ -55,6 +55,7 @@ const groups = {
   testCase: [note('테스트 조건·입력·예상 결과', '테스트 조건은 무엇을 검사할지, 입력값은 무엇을 넣을지, 예상 결과는 올바른 출력·상태가 무엇인지를 정합니다.', '테스트 환경은 실행할 장비·설정이고 수행 단계는 실행 순서입니다. 실행 전의 사전 조건, 넣는 값, 실행 뒤 기대하는 결과도 서로 구별합니다.')],
   index: [note('인덱스 접근과 순차 접근', '인덱스 접근은 키와 레코드 위치를 연결한 색인을 이용하고, 순차 접근은 정해진 순서로 레코드를 차례로 읽습니다.', '색인에서 위치를 찾아 가는지, 앞에서부터 순서대로 읽는지가 기준입니다. 해시 접근은 키를 해시 함수에 넣어 위치를 계산한다는 점에서 다릅니다.')],
   scheduling: concepts('SJF', 'SRT', 'FCFS'),
+  responseRatio: [note('HRN과 SJF', 'HRN은 대기시간과 실행시간을 더한 뒤 실행시간으로 나눈 응답비가 가장 큰 작업을 선택합니다.', 'SJF는 실행시간이 짧은 작업부터 고르지만 HRN에서는 대기시간이 길어지면 긴 작업도 우선순위가 올라갑니다.')],
   rr: [...concepts('RR'), note('대기시간과 반환시간', '반환시간은 완료−도착이고 대기시간은 반환시간에서 실제 CPU 실행시간을 뺀 값입니다.', '시간 할당량은 한 번에 받을 수 있는 CPU 시간이지 총 실행시간이나 대기시간이 아닙니다. 여러 차례 기다린 시간도 모두 대기시간에 포함합니다.')],
   syn: [note('SYN Flooding과 정상 연결', 'SYN Flooding은 TCP 연결 요청을 대량으로 만들고 연결 완료를 지연·방해하여 반연결 대기 자원을 소모시키는 공격입니다.', '정상 TCP 연결은 SYN→SYN/ACK→ACK로 완료됩니다. ICMP 요청을 악용하는 공격과 달리 TCP 연결 설정 자원을 노린다는 점이 핵심입니다.')],
   projection: [note('프로젝션과 셀렉션', '관계대수의 프로젝션 π는 열을 선택하고 셀렉션 σ는 조건에 맞는 행을 선택합니다.', '집합 의미의 프로젝션은 중복 튜플을 제거합니다. SQL의 SELECT는 DISTINCT가 없으면 중복을 유지할 수 있으므로 결과 행 수가 다를 수 있습니다.')],
@@ -107,6 +108,7 @@ const restoredGroups = {
 groups.join = [note('세타·동등·자연 조인', '세타 조인은 비교 조건으로 결합하고, 동등 조인은 그중 등호를 사용합니다. 자연 조인은 같은 이름의 공통 속성으로 결합합니다.', '동등 조인은 두 조인 열을 모두 남길 수 있지만 자연 조인은 공통 조인 열을 한 번만 남깁니다. 모든 조인이 자동으로 중복 행을 제거하는 것은 아닙니다.')];
 
 const similarGroups = {
+  'review-2025-1-q15':'coverage', 'review-2023-3-q18':'rip', 'review-2024-2-q12':'responseRatio',
   requirements:'requirements','pattern-category':'patternCategory',boundary:'equivalence','branch-min':'branch','case-input':'testCase',
   'integration-order':'integration','foreign-key':'foreign','drop-view':'cascade','domain-check':'domain','design-order':'design',
   'update-keyword':'update',lru:'lru','subnet-split':'subnet',crypto:'crypto',cohesion:'sequence',uml:'uml',stub:'integration',branch:'branch',
@@ -125,7 +127,8 @@ export function getExamTheoryDistinctions(question) {
   if (question.similar && question.language !== '이론·계산') return [];
   // 기존 용어 정리에 이미 구별점이 있으면 같은 설명을 덧붙이지 않습니다.
   if (questionConceptNotes(question).length) return [];
-  const key = examTheoryDistinctionGroups[question.id];
+  const key = examTheoryDistinctionGroups[question.id] ??
+    (question.similar && question.key?.startsWith('review-') && examTheoryDistinctionGroups[question.sourceQuestionId]);
   if (!key) return [];
   if (!groups[key]) throw new Error(`이론 구별점 분류가 없습니다: ${question.id}/${key}`);
   return groups[key];
