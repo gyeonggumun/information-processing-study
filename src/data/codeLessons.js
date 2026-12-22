@@ -241,4 +241,3 @@ export function curateCode(questions, previous, codeGuide, sqlGuide) {
   }
   return { current, archive };
 }
-

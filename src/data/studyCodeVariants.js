@@ -302,4 +302,3 @@ FROM Score;`,
 export function createPracticeCode(family, index) {
   return generators[family](index);
 }
-

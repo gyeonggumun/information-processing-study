@@ -28,4 +28,3 @@ export function curateWritten(questions, previous) {
   });
   return { current, archive };
 }
-
