@@ -11,7 +11,7 @@ function add(language, key, v, ref, topic, code, answer, trace, anchors) {
 for (let v = 0; v < 5; v++) {
   const word = ['PLANET', 'STREAM', 'MODULE', 'VECTOR', 'BUFFER'][v], offset = v % 3 + 1;
   add('C', 'pointer', v, '2023-3-q10', '문자열 포인터', cProgram(`    const char *label = "${word}";\n    const char *cursor = label + ${offset};\n    printf("%s\\n%c\\n%c", cursor, *label, *(cursor + 1));`), `${word.slice(offset)}\n${word[0]}\n${word[offset + 1]}`,
-    [`label은 문자열 ${word}의 첫 문자를 가리킵니다. cursor=label+${offset}이므로 인덱스 ${offset} 위치입니다.`, `%s는 cursor에서 널 문자 전까지 읽으므로 ${word.slice(offset)}가 출력됩니다. 포인터 위치를 바꿔도 원본 문자는 변하지 않습니다.`, `*label=${word[0]}, *(cursor+1)=${word[offset + 1]}을 각각 다음 줄에 출력합니다.`], ['const char *cursor', 'printf', 'printf']);
+    [`label은 문자열 ${word}의 첫 문자를 가리킵니다. cursor=label+${offset}이므로 인덱스 ${offset} 위치입니다.`, `%s는 cursor에서 널 문자 전까지 읽으므로 ${word.slice(offset)}가 출력됩니다. 포인터 위치를 바꿔도 원본 문자는 변하지 않습니다.`, `둘째 줄은 *label의 값 ${word[0]}, 셋째 줄은 *(cursor+1)의 값 ${word[offset + 1]}입니다.`], ['const char *cursor', 'printf', 'printf']);
 
   const text = ['ALGORITHM', 'DATABASE', 'COMPUTER', 'NETWORKS', 'LANGUAGE'][v], start = v % 2, step = v % 2 + 2;
   const reversed = [...text].reverse().join(''), selected = [...reversed].filter((_, i) => i >= start && (i - start) % step === 0).join('');
@@ -33,7 +33,7 @@ for (let v = 0; v < 5; v++) {
 
   const rn = v + 5, rec = k => k <= 1 ? k : rec(k - 1) + rec(k - 3);
   add('C', 'branch-recursion', v, '2026-2-q18', '분기 재귀', cProgram(`    printf("%d", evaluate(${rn}));`, 'int evaluate(int k) {\n    if (k <= 1) return k;\n    return evaluate(k - 1) + evaluate(k - 3);\n}'), rec(rn),
-    ['k가 1 이하이면 k 자체를 반환합니다. 따라서 음수 인수가 생기면 0으로 바꾸지 않고 음수를 반환합니다.', `반환값을 인수별로 정리하면 ${Array.from({ length: rn + 3 }, (_, i) => i - 2).map(k => `f(${k})=${rec(k)}`).join(', ')}입니다. 이는 반환값 표이며 피연산자의 실제 평가 시간순을 뜻하지 않습니다.`, `최종 evaluate(${rn})=${rec(rn)}을 출력합니다. 기저 조건을 k==1로만 해석하면 다른 결과가 됩니다.`], ['if (k <=', 'return evaluate', 'printf']);
+    ['k가 1 이하이면 k 자체를 반환합니다. 따라서 음수 인수가 생기면 0으로 바꾸지 않고 음수를 반환합니다.', `반환값을 인수별로 정리하면 ${Array.from({ length: rn + 2 }, (_, i) => i - 1).map(k => `f(${k})=${rec(k)}`).join(', ')}입니다. 이는 반환값 표이며 피연산자의 실제 평가 시간순을 뜻하지 않습니다.`, `evaluate(2)는 1 + (−1) = 0입니다. 최종 출력은 evaluate(${rn})의 반환값 ${rec(rn)}입니다. 기저 조건을 k==1로만 해석하면 다른 결과가 됩니다.`], ['if (k <=', 'return evaluate', 'printf']);
 
   const words = [['MINT', 'LIME', 'PEAR'], ['RED', 'GOLD', 'BLUE'], ['DESK', 'BOOK', 'LAMP'], ['SUN', 'MOON', 'STAR'], ['CAT', 'BIRD', 'FISH']][v];
   add('C', 'shared-buffer', v, '2023-2-q3', '문자 배열의 공유', cProgram(`    char *a = store("${words[0]}");\n    char *b = store("${words[1]}");\n    char *c = store("${words[2]}");\n    printf("%s %s %s", a, b, c);`, 'char buffer[20];\nchar *store(const char *value) {\n    strcpy(buffer, value);\n    return buffer;\n}'), `${words[2]} ${words[2]} ${words[2]}`,
@@ -41,7 +41,7 @@ for (let v = 0; v < 5; v++) {
 
   const nums = [18 + v * 3, 39 + v * 5, 67 + v * 7], jump = v % 2 + 1;
   add('C', 'callback', v, '2026-1-q12', '함수 포인터', cProgram(`    int values[] = {${nums.join(', ')}};\n    struct Operations ops;\n    ops.select = advance;\n    int *selected = ops.select(values);\n    printf("%x", (unsigned int)*selected);`, `struct Operations { int *(*select)(int *); };\nint *advance(int *p) {\n    return p + ${jump};\n}`), nums[jump].toString(16),
-    ['ops.select에 advance 함수의 주소를 저장합니다. 호출하면 배열의 첫 원소 주소가 인수 p로 전달됩니다.', `advance는 p+${jump}를 반환하므로 selected는 values[${jump}]=${nums[jump]}를 가리킵니다. int 포인터의 한 칸은 int 원소 하나입니다.`, `%x에 맞게 unsigned int로 변환하여 소문자 16진수 ${nums[jump].toString(16)}를 출력합니다. 0x 접두사는 출력하지 않습니다.`], ['ops.select =', 'int *selected', 'printf']);
+    ['ops.select에 advance 함수의 주소를 저장합니다. 호출하면 배열의 첫 원소 주소가 인수 p로 전달됩니다.', `advance의 반환값은 p+${jump}입니다. 따라서 selected는 values[${jump}]=${nums[jump]}를 가리킵니다. int 포인터의 한 칸은 int 원소 하나입니다.`, `%x에 맞게 unsigned int로 변환하여 출력합니다. 10진수 ${nums[jump]}의 16진수 표기는 ${nums[jump].toString(16)}입니다. 0x 접두사는 출력하지 않습니다.`], ['ops.select =', 'int *selected', 'printf']);
 
   const s = ['Orbit', 'Signal', 'Vector', 'Pixel', 'Module'][v];
   add('Java', 'strings', v, '2023-2-q14', '문자열 비교', javaProgram(`        String left = "${s}";\n        String alias = left;\n        String copy = new String("${s}");\n        System.out.println(left == alias);\n        System.out.println(alias == copy);\n        System.out.print(copy.equals(left));`), 'true\nfalse\ntrue',
@@ -49,11 +49,11 @@ for (let v = 0; v < 5; v++) {
 
   const initial = v + 6, field = v * 2 + 17;
   add('Java', 'static', v, '2023-1-q1', '클래스 변수와 객체 변수', javaProgram(`        int number = ${initial};\n        Counter.shared = number;\n        Counter first = new Counter();\n        Counter second = new Counter();\n        first.local += 3;\n        System.out.println(Counter.shared++);\n        System.out.println(second.shared);\n        System.out.print(number + " " + first.local + " " + second.local);`, `    static class Counter {\n        int local = ${field};\n        static int shared;\n    }`), `${initial}\n${initial + 1}\n${initial} ${field + 3} ${field}`,
-    [`shared는 클래스에서 공유하지만 local은 객체마다 따로 생깁니다. first.local만 ${field}+3=${field + 3}으로 바뀝니다.`, `후위 증가 shared++는 이전 값 ${initial}을 출력한 다음 공유 값을 ${initial + 1}로 바꿉니다. second로 접근해도 같은 값을 읽습니다.`, `지역 변수 number는 변하지 않아 ${initial}입니다. first.local=${field + 3}, second.local=${field}를 함께 출력합니다.`], ['first.local +=', 'System.out.println(Counter.shared', 'System.out.print(number']);
+    [`shared는 클래스에서 공유하지만 local은 객체마다 따로 생깁니다. first.local만 ${field}+3=${field + 3}으로 바뀝니다.`, `후위 증가 shared++는 식의 값으로 ${initial}을 넘기고 공유 값은 즉시 ${initial + 1}로 바꿉니다. 첫 출력에는 증가 전 값이 쓰입니다. second로 접근해도 같은 값을 읽습니다.`, `지역 변수 number는 변하지 않아 ${initial}입니다. 이어지는 두 값은 first.local=${field + 3}, second.local=${field}입니다.`], ['first.local +=', 'System.out.println(Counter.shared', 'System.out.print(number']);
 
   const parent = v * 20 + 140, child = v * 30 + 900;
   add('Java', 'constructors', v, '2023-1-q20', '생성자와 필드 숨김', javaProgram('        Child object = new Child();\n        System.out.print(object.read() + " " + object.value);', `    static class Parent {\n        int value = 20;\n        Parent() { this(${parent}); }\n        Parent(int x) { value = x; }\n        int read() { return value; }\n    }\n    static class Child extends Parent {\n        int value = 80;\n        Child() { this(${child}); }\n        Child(int x) { value = x; }\n    }`), `${parent} ${child}`,
-    [`Child()는 this(${child})로 Child(int)를 호출하고, 그 생성자에서 생략된 super()가 Parent()를 호출합니다.`, `Parent()의 this(${parent})로 부모 value=${parent}가 됩니다. 이후 자식 필드가 초기화되고 Child(int)에서 자식 value=${child}로 대입합니다.`, `read는 Parent에 선언된 메서드여서 부모 value=${parent}를 읽습니다. object.value는 자식 필드 ${child}이므로 출력은 ${parent} ${child}입니다.`], ['Child() {', 'Parent() {', 'System.out.print']);
+    [`Child()는 this(${child})로 Child(int)를 호출하고, 그 생성자에서 생략된 super()가 Parent()를 호출합니다.`, `부모의 value는 20으로 초기화된 뒤 Parent(int)에서 ${parent}로 바뀝니다. 이어 자식의 별도 필드 value는 80으로 초기화된 뒤 Child(int)에서 ${child}로 바뀝니다.`, `read는 Parent에 선언된 메서드여서 부모 필드의 값(${parent})을 읽습니다. object.value는 자식 필드 ${child}이므로 출력은 ${parent} ${child}입니다.`], ['Child() {', 'Parent() {', 'System.out.print']);
 
   const a = ['P', 'K', 'M', 'R', 'X'][v], b = ['Q', 'L', 'N', 'S', 'Y'][v], c = ['Z', 'T', 'U', 'V', 'W'][v];
   add('Java', 'dispatch', v, '2026-1-q7', '오버로드와 재정의', javaProgram('        Base ref = new Derived();\n        System.out.print(ref.run());', `    static class Base {\n        String choose(Object item) { return "${a}"; }\n        String run() { return choose("hello"); }\n    }\n    static class Derived extends Base {\n        @Override String choose(Object item) { return "${b}"; }\n        String choose(String item) { return "${c}"; }\n    }`), b,
@@ -66,23 +66,23 @@ for (let v = 0; v < 5; v++) {
 
   const value = v * 7 + 12;
   add('Java', 'generic', v, '2024-3-q19', '제네릭과 오버로딩', javaProgram(`        new Box<Integer>(${value}).show();`, '    static class Box<T> {\n        T item;\n        Box(T value) { item = value; }\n        void show() { new Printer().write(item); }\n    }\n    static class Printer {\n        void write(Integer x) { System.out.print("I" + x); }\n        void write(Number x) { System.out.print("N" + x); }\n        void write(Object x) { System.out.print("O" + x); }\n    }'), `O${value}`,
-    ['Box<T>의 T에는 상한이 지정되지 않아 본문에서 item의 타입은 Object 상한으로 취급됩니다. show의 호출 시그니처는 이 선언 타입을 기준으로 선택합니다.', '런타임에 item이 Integer라는 사실만으로 write(Integer)를 다시 선택하지 않습니다. 선택된 메서드는 write(Object)입니다.', `Object 오버로드는 O와 값 ${value}를 연결하므로 O${value}를 출력합니다.`], ['void show()', 'void write(Object', 'new Box<Integer>']);
+    ['show 안에서 호출하는 메서드는 write입니다. 컴파일 시 item의 타입은 T이고 명시적 상한이 없어 Object로만 보장됩니다. Number나 Integer를 요구하는 오버로드에는 전달할 수 없습니다.', '런타임에 item이 Integer라는 사실만으로 write(Integer)를 다시 선택하지 않습니다. 선택된 메서드는 write(Object)입니다.', `Object 오버로드는 O와 값 ${value}를 연결하므로 O${value}를 출력합니다.`], ['void show()', 'void write(Object', 'new Box<Integer>']);
 
   const av = [v + 2, v + 5, v + 9];
   add('Java', 'array-reference', v, '2024-2-q1', '배열 참조 비교', javaProgram(`        int[] first = {${av.join(', ')}};\n        int[] same = first;\n        int[] copy = {${av.join(', ')}};\n        same[1] += ${v + 1};\n        System.out.println(first == same);\n        System.out.println(first == copy);\n        System.out.print(first[1] + " " + copy[1]);`), `true\nfalse\n${av[1] + v + 1} ${av[1]}`,
-    ['same와 first는 동일 배열을 참조하므로 same을 통한 수정은 first에도 보입니다. copy는 원소값이 같아도 별도로 만든 배열입니다.', `first==same는 true이고 first==copy는 false입니다. 배열의 ==는 원소별 비교가 아닙니다.`, `first[1]은 ${av[1]}+${v + 1}=${av[1] + v + 1}, copy[1]은 ${av[1]}이므로 마지막 줄에 두 값을 출력합니다.`], ['int[] same', 'System.out.println(first', 'System.out.print(first[1]']);
+    ['first와 same은 동일 배열을 참조하므로 same[1]의 변경은 first에도 보입니다. copy는 원소값이 같아도 별도로 만든 배열입니다.', `first == same의 결과는 true, first == copy의 결과는 false입니다. 배열의 ==는 원소별 비교가 아닙니다.`, `first[1]은 ${av[1]}+${v + 1}=${av[1] + v + 1}, copy[1]은 ${av[1]}이므로 마지막 줄에 두 값을 출력합니다.`], ['int[] same', 'System.out.println(first', 'System.out.print(first[1]']);
 
   const limit = v + 5, jf = n => n <= 1 ? n : jf(n - 1) + jf(n - 3);
   add('Java', 'recursive-override', v, '2023-3-q11', '재정의와 재귀 호출', javaProgram(`        Parent task = new Child();\n        System.out.print(task.compute(${limit}));`, '    static class Parent {\n        int compute(int n) {\n            if (n <= 1) return n;\n            return compute(n - 1) + compute(n - 2);\n        }\n    }\n    static class Child extends Parent {\n        @Override int compute(int n) {\n            if (n <= 1) return n;\n            return compute(n - 1) + compute(n - 3);\n        }\n    }'), jf(limit),
-    ['참조 변수 타입은 Parent이지만 실제 객체가 Child이므로 재정의된 Child.compute가 실행됩니다. 그 안의 재귀도 Child 메서드로 이어집니다.', `종료 조건은 n<=1일 때 n 그대로 반환하는 것입니다. 반환값 표는 ${Array.from({ length: limit + 3 }, (_, i) => i - 2).map(n => `f(${n})=${jf(n)}`).join(', ')}입니다.`, `Parent의 n-2 식을 섞지 않고 Child의 n-3 식으로 계산하면 최종 출력은 ${jf(limit)}입니다.`], ['Parent task', '@Override int compute', 'System.out.print']);
+    ['참조 변수 타입은 Parent이지만 실제 객체가 Child이므로 재정의된 Child.compute가 실행됩니다. 그 안의 재귀도 Child 메서드로 이어집니다.', `종료 조건은 n<=1일 때 n 그대로 반환하는 것입니다. 가장 작은 인수는 2−3=−1이고, f(2)=f(1)+f(−1)=0입니다. 반환값 표는 ${Array.from({ length: limit + 2 }, (_, i) => i - 1).map(n => `f(${n})=${jf(n)}`).join(', ')}입니다.`, `Parent의 n-2 식을 섞지 않고 Child의 n-3 식으로 계산하면 최종 출력은 ${jf(limit)}입니다.`], ['Parent task', '@Override int compute', 'System.out.print']);
 
   const cities = [['AB', 'Oslo'], ['CD', 'Lima'], ['EF', 'Rome']].map(([k, s], i) => [k + String.fromCharCode(75 + v + i), s]);
   add('Python', 'class-dict', v, '2026-2-q5', '클래스 딕셔너리', `class Places:\n    names = {${cities.map(([k, s]) => `'${k}': '${s}'`).join(', ')}}\n\nrecord = Places()\nresult = ''\nfor key, value in record.names.items():\n    result += key[-1] + value[${v % 2}]\nprint(result)`, cities.map(([k, s]) => k.slice(-1) + s[v % 2]).join(''),
-    [`딕셔너리 삽입 순서는 ${cities.map(([k]) => k).join('→')}입니다. 인스턴스에 names가 따로 없어 클래스 속성을 읽습니다.`, ...cities.map(([k, s]) => `${k}의 마지막 글자 ${k.slice(-1)}와 ${s}의 인덱스 ${v % 2} 글자 ${s[v % 2]}를 이어 붙입니다.`), '각 조각을 삽입 순서대로 누적하여 최종 문자열을 한 줄로 출력합니다.'], ['record =', ...cities.map(() => 'result +='), 'print(result)']);
+    [`딕셔너리 삽입 순서는 ${cities.map(([k]) => k).join('→')}입니다. 인스턴스에 names가 따로 없어 클래스 속성을 읽습니다.`, ...cities.map(([k, s]) => `${k}의 마지막 글자는 ${k.slice(-1)}, ${s}의 인덱스 ${v % 2}에 있는 글자는 ${s[v % 2]}입니다. 두 글자를 순서대로 붙입니다.`), '각 조각을 삽입 순서대로 누적하여 최종 문자열을 한 줄로 출력합니다.'], ['record =', ...cities.map(() => 'result +='), 'print(result)']);
 
   const setBase = [v + 1, v + 3, v + 5], extra = v + 8;
   add('Python', 'set', v, '2023-1-q15', '집합 원소 변경', `items = {${setBase.join(', ')}}\nitems.add(${setBase[1]})\nitems.remove(${setBase[0]})\nitems.update({${setBase[2]}, ${extra}})\nprint(sorted(items))`, `[${[setBase[1], setBase[2], extra].join(', ')}]`,
-    [`집합에 이미 있는 ${setBase[1]}을 추가해도 원소 수는 늘지 않습니다. remove(${setBase[0]})로 해당 원소를 제거합니다.`, `update는 ${setBase[2]}과 ${extra}를 합칩니다. ${setBase[2]}는 이미 있어 중복되지 않습니다.`, `남은 세 원소를 sorted로 정렬한 리스트 [${[setBase[1], setBase[2], extra].join(', ')}]가 출력됩니다. 집합의 순회 순서에 의존하지 않습니다.`], ['items.add', 'items.update', 'print(sorted']);
+    [`add(${setBase[1]})는 중복 추가이므로 원소 수가 그대로입니다. remove(${setBase[0]})로 해당 원소를 제거합니다.`, `update로 두 값(${setBase[2]}, ${extra})을 추가합니다. 이미 있는 원소는 ${setBase[2]}이므로 새로 들어가는 원소는 ${extra}뿐입니다.`, `남은 세 원소를 sorted로 정렬한 리스트 [${[setBase[1], setBase[2], extra].join(', ')}]가 출력됩니다. 집합의 순회 순서에 의존하지 않습니다.`], ['items.add', 'items.update', 'print(sorted']);
 
   const phrase = ['ababaabab', 'xyxyxxyxy', '121211212', 'cacaccaca', 'totottoot'][v], pattern = phrase.slice(0, 2), other = phrase.slice(1, 3);
   const count = token => [...phrase].filter((_, i) => phrase.slice(i, i + token.length) === token).length;
@@ -92,7 +92,7 @@ for (let v = 0; v < 5; v++) {
   const input = ['Blue Map', 'Code Lab', 'Data Flow', 'Logic Net', 'Study Hub'][v], excluded = ['ae', 'oa', 'ao', 'ie', 'uy'][v];
   const joined = input.replaceAll(' ', ''), filtered = [...joined].reverse().filter(ch => !excluded.includes(ch)).join('');
   add('Python', 'split-reverse', v, '2026-1-q8', '분리와 역순 처리', `text = '${input}'\nparts = text.split()\nmerged = ''.join(parts)\nanswer = ''.join(ch for ch in merged[::-1] if ch not in '${excluded}')\nprint(answer)`, filtered,
-    [`split()은 공백을 기준으로 나누고 빈 문자열 구분자로 join하여 ${joined}를 만듭니다.`, `[::-1]로 뒤집은 ${[...joined].reverse().join('')}에서 ${excluded}에 포함된 문자만 제거합니다. 대소문자는 구분합니다.`, `남은 문자를 원래 역순 처리 순서대로 이어 붙이면 ${filtered}입니다.`], ['parts =', 'answer =', 'print(answer)']);
+    [`split()은 공백을 기준으로 나누고 빈 문자열을 구분자로 삼아 join합니다. 결과는 ${joined}입니다.`, `[::-1]로 뒤집은 ${[...joined].reverse().join('')}에서 ${excluded}에 포함된 문자만 제거합니다. 대소문자는 구분합니다.`, `남은 문자를 원래 역순 처리 순서대로 이어 붙이면 ${filtered}입니다.`], ['parts =', 'answer =', 'print(answer)']);
 
   const end = v + 9, stride = v % 2 + 2, range = Array.from({ length: end }, (_, i) => i + 1).reverse().filter((_, i) => i % stride === 0);
   add('Python', 'range-slice', v, '2026-1-q13', '리스트 역방향 슬라이스', `values = list(range(1, ${end + 1}))\nfor number in values[::-${stride}]:\n    print(number, end='B')\nprint()`, range.map(n => `${n}B`).join(''),
@@ -101,14 +101,14 @@ for (let v = 0; v < 5; v++) {
   const arr = [3 + v, 8 + v, 2 + v, 11 + v, 7 + v, 15 + v], rev = [...arr].reverse();
   const sums = [0, 1].map(parity => rev.filter((_, i) => i % 2 === parity).reduce((a, b) => a + b, 0));
   add('Python', 'reverse-list', v, '2024-3-q2', '리스트 교환과 합계', `def mirror(values):\n    for pos in range(len(values) // 2):\n        values[pos], values[-pos - 1] = values[-pos - 1], values[pos]\n\nnumbers = [${arr.join(', ')}]\nmirror(numbers)\nprint(sum(numbers[::2]) - sum(numbers[1::2]))`, sums[0] - sums[1],
-    [`양 끝 원소를 차례로 교환합니다. 함수에 전달한 리스트 자체를 수정하여 ${JSON.stringify(rev)}가 됩니다.`, `인덱스 0,2,4의 합은 ${sums[0]}, 인덱스 1,3,5의 합은 ${sums[1]}입니다. 슬라이스는 변경된 리스트를 기준으로 합니다.`, `앞 슬라이스의 합에서 뒤 슬라이스의 합을 빼므로 ${sums[0]}-${sums[1]}=${sums[0] - sums[1]}을 출력합니다. 함수의 반환값이 아니라 변경된 리스트의 합계를 계산합니다.`], ['mirror(numbers)', 'print(sum', 'print(sum']);
+    [`양 끝 원소를 차례로 교환합니다. 함수에 전달한 리스트 자체를 수정하여 ${JSON.stringify(rev)}가 됩니다.`, `인덱스 0,2,4의 합은 ${sums[0]}, 인덱스 1,3,5의 합은 ${sums[1]}입니다. 슬라이스는 변경된 리스트를 기준으로 합니다.`, `앞 슬라이스의 합에서 뒤 슬라이스의 합을 빼면 ${sums[0]}−${sums[1]}=${sums[0] - sums[1]}입니다. 함수의 반환값이 아니라 변경된 리스트의 합계를 계산합니다.`], ['mirror(numbers)', 'print(sum', 'print(sum']);
 
   const nodes = [8 + v, 5 + v, 12 + v, 3 + v, 10 + v, 17 + v, 6 + v], level = v % 2 + 1;
   const chosen = level === 1 ? nodes.slice(1, 3) : nodes.slice(3), total = chosen.reduce((a, b) => a + b, 0);
   add('Python', 'tree', v, '2025-1-q17', '객체 트리와 재귀', `class Node:\n    def __init__(self, value):\n        self.value = value\n        self.children = []\n\ndef collect(node, depth=0):\n    own = node.value if depth == ${level} else 0\n    return own + sum(collect(child, depth + 1) for child in node.children)\n\nnodes = [Node(n) for n in [${nodes.join(', ')}]]\nfor pos in range(1, len(nodes)):\n    nodes[(pos - 1) // 2].children.append(nodes[pos])\nprint(collect(nodes[0]))`, total,
-    [`부모 인덱스 (pos-1)//2로 연결합니다. 깊이 0은 ${nodes[0]}, 깊이 1은 ${nodes.slice(1, 3).join(', ')}, 깊이 2는 ${nodes.slice(3).join(', ')}입니다.`, `자기 값은 깊이 ${level}인 경우에만 더하지만 자식의 합은 항상 재귀 계산합니다. 선택된 값은 ${chosen.join(', ')}입니다.`, `선택값 합 ${chosen.join('+')}=${total}를 루트에서 반환하여 출력합니다.`], ['nodes[(pos - 1)', 'own =', 'print(collect']);
+    [`부모 인덱스 (pos-1)//2로 연결합니다. 깊이 0은 ${nodes[0]}, 깊이 1은 ${nodes.slice(1, 3).join(', ')}, 깊이 2는 ${nodes.slice(3).join(', ')}입니다.`, `자기 값은 깊이 ${level}인 경우에만 더하지만 자식의 합은 항상 재귀 계산합니다. 선택된 값은 ${chosen.join(', ')}입니다.`, `루트에서 반환하는 합은 ${chosen.join('+')}=${total}입니다. 이 값이 출력됩니다.`], ['nodes[(pos - 1)', 'own =', 'print(collect']);
 
   const keys = [v + 2, v + 4, v + 6], factor = v + 2, changed = 91 + v;
   add('Python', 'dict-set', v, '2025-2-q17', '딕셔너리와 집합', `keys = [${keys.join(', ')}]\nmapping = {key: key * ${factor} for key in keys}\nsnapshot = set(mapping.values())\nkeys[0] = 99\nmapping[${keys[1]}] = ${changed}\nsnapshot.add(${changed})\nprint(len(snapshot & set(mapping.values())))`, 3,
-    [`처음 mapping의 값은 ${keys.map(k => k * factor).join(', ')}입니다. snapshot은 그 시점의 값을 새 집합으로 복사합니다.`, `keys[0]을 바꿔도 이미 생성된 mapping은 변하지 않습니다. mapping[${keys[1]}]만 ${changed}로 바뀌고 snapshot에도 ${changed}를 더합니다.`, `현재 mapping의 세 값 ${keys[0] * factor},${changed},${keys[2] * factor}가 snapshot에 모두 있어 교집합 크기는 3입니다.`], ['snapshot =', 'mapping[', 'print(len']);
+    [`처음 mapping의 값은 ${keys.map(k => k * factor).join(', ')}입니다. snapshot은 그 시점의 값을 새 집합으로 복사합니다.`, `keys[0]을 바꿔도 이미 생성된 mapping은 변하지 않습니다. mapping[${keys[1]}]만 ${changed}로 바뀌고 snapshot.add로 새 값 ${changed}도 집합에 추가합니다.`, `현재 mapping의 세 값 ${keys[0] * factor},${changed},${keys[2] * factor}가 snapshot에 모두 있어 교집합 크기는 3입니다.`], ['snapshot =', 'mapping[', 'print(len']);
 }
