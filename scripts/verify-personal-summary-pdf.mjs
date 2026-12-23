@@ -21,6 +21,12 @@ const byId = new Map(cards.map((card) => [card.id, card]));
 const selectedIds = ['security-named-terms-and-authentication--g3-p1', 'relational-model-and-keys--g1-p1', 'database-fundamentals-and-models--g2-p1', 'cpu-scheduling-calculation--g4-p1'];
 const selected = selectedIds.map((id) => byId.get(id));
 const defaults = data.sections.flatMap(section => section.cards.map(card => byId.get(card.id)));
+// 기본 요약의 반례 카드와 사용자가 직접 추가한 정규형 카드의 판별 기준을 함께 검사한다.
+for (const id of ['past-study-normal-form-counterexample', 'normalization-and-functional-dependency--g2-p1']) {
+  const items = data.atlasSections.flatMap(section => section.cards).find(card => card.id === id).items;
+  assert.match(items.find(item => item.name.includes('3NF')).summary, /슈퍼키.*주요 속성/, id);
+  assert.match(items.find(item => item.name === 'BCNF').summary, /비자명.*슈퍼키/, id);
+}
 assert.deepEqual(getSummaryPdfGuideIds(defaults.map(card => card.id)), ['cpu-all', 'subnet-address', 'subnet-split', 'page-replacement']);
 assert.deepEqual(selectSummaryPdfCards(selected, manifest).map((entry) => entry.title), [selectedIds[1], selectedIds[2], selectedIds[0], selectedIds[3]].map((id) => manifest.cards[id].title));
 const subjectOrder = [...new Set(cards.map(card => card.subject))];
