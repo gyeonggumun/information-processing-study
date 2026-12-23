@@ -48,11 +48,11 @@ function patterned(question, v, isBlank) {
   const predicate = new RegExp(`^${pattern.replace(/%/gu, '.*').replace(/_/gu, '.')}$`, 'u');
   const descending = (v + offset) % 2 === 0, direction = descending ? 'DESC' : 'ASC', key = additional ? 'score' : 'id', column = additional ? 3 : 0;
   const selected = t.rows.filter(row => predicate.test(row[1])).sort((a, b) => (descending ? b[column] - a[column] : a[column] - b[column]) || a[0] - b[0]);
-  const criteria = mode === 1 ? `이름이 '${sample.at(-1)}'로 끝나는` : mode === 2 ? `이름에 '${sample[1]}'가 포함된` : mode === 3 ? `이름이 '${sample[0]}'로 시작하고 전체 길이가 ${sample.length}자인` : `이름이 '${sample[0]}'로 시작하는`;
+  const criteria = mode === 1 ? `이름의 마지막 글자가 '${sample.at(-1)}'인` : mode === 2 ? `이름에 글자 '${sample[1]}' 하나 이상이 포함된` : mode === 3 ? `이름의 첫 글자가 '${sample[0]}'이고 전체 길이가 ${sample.length}자인` : `이름의 첫 글자가 '${sample[0]}'인`;
   const explanation = 'LIKE에서 %는 길이 제한 없는 문자열이고 _는 정확히 한 글자입니다. 검색 조건을 적용한 다음 ORDER BY에 명시된 기준으로 정렬합니다.';
   const steps = [`패턴 '${pattern}'에 맞는 id는 ${selected.map(row => row[0]).join(', ')}입니다.`, `${key} ${direction} 순서의 이름은 ${selected.map(row => row[1]).join(', ')}입니다.`];
   if (isBlank) return blank(question, [t], `SELECT ${additional ? 'id, name' : 'name'} FROM STUDENT\nWHERE name LIKE ①\nORDER BY ${key} ②${additional ? ', id ASC' : ''};`, `'${pattern}', ${direction}`,
-    `${criteria} 학생을 ${key} ${descending ? '내림차순' : '오름차순'}으로 조회하려 합니다.${additional ? ' 같은 점수에서는 id 오름차순입니다.' : ''} 작은따옴표를 포함해 ①, ②를 순서대로 작성하세요.`, explanation, steps);
+    `${criteria} 행을 ${key} 기준 ${descending ? '내림차순' : '오름차순'}으로 조회하려 합니다.${additional ? ' 같은 점수에서는 id 오름차순입니다.' : ''} ①에는 작은따옴표를 포함한 패턴을, ②에는 정렬 키워드를 쓰고 두 답을 쉼표로 구분하세요.`, explanation, steps);
   return scalar(question, [t], `SELECT id, name FROM STUDENT\nWHERE name LIKE '${pattern}'\nORDER BY id ${direction};`, selected.map(row => `${row[0]} ${row[1]}`).join('\n'), explanation, steps);
 }
 
@@ -109,8 +109,8 @@ const builders = {
     const groups = Object.groupBy(t.rows.filter(r => r[2] >= limit), r => r[1]);
     const ids = Object.entries(groups).filter(([, rows]) => rows.length >= minimum).map(([id]) => id);
     return scalar(q, [t], `SELECT COUNT(*) AS result FROM (\n SELECT customer_id FROM ORDERS\n WHERE amount >= ${limit}\n GROUP BY customer_id HAVING COUNT(*) >= ${minimum}\n) AS selected;`, ids.length,
-      'WHERE는 개별 행의 금액 조건이고 HAVING은 그룹별 행 수 조건입니다. 외부 COUNT(*)는 필터를 통과한 그룹 수를 셉니다.',
-      [`금액 조건 뒤 그룹별 건수: ${Object.entries(groups).map(([id, rows]) => `${id}번=${rows.length}`).join(', ')}`, `최소 ${minimum}건인 그룹은 ${ids.join(', ') || '없음'}이며 결과는 ${ids.length}입니다.`]);
+      'WHERE는 개별 행의 amount 값을 검사하고 HAVING은 그룹별 행 수를 검사합니다. 외부 COUNT(*)는 필터를 통과한 그룹 수를 셉니다.',
+      [`amount 조건을 통과한 그룹별 건수: ${Object.entries(groups).map(([id, rows]) => `${id}번=${rows.length}`).join(', ')}`, `최소 ${minimum}건인 그룹은 ${ids.join(', ') || '없음'}이며 결과는 ${ids.length}입니다.`]);
   },
   'insert-values': (q, v) => {
     const t = table('MEMBER', ['id', 'name', 'dept'], [[v + 10, profiles[v].names[0], '개발']]);
@@ -125,7 +125,7 @@ const builders = {
     const rows = t.rows.filter(r => less ? r[3] < average : r[3] > average);
     return scalar(q, [t], `SELECT COUNT(*) AS result FROM STUDENT\nWHERE score ${less ? '<' : '>'} (SELECT AVG(score) FROM STUDENT);`, rows.length,
       '서브쿼리는 전체 행의 평균을 반환합니다. 외부 WHERE는 각 행의 score를 그 값과 비교하며 평균과 같은 값은 부등호의 방향에 맞게 판단합니다.',
-      [`전체 평균은 ${average}입니다.`, `조건을 만족하는 id는 ${rows.map(r => r[0]).join(', ')}이므로 ${rows.length}행입니다.`]);
+      [`전체 평균은 ${Number(average.toFixed(2))}입니다. 표시할 때만 반올림하고 실제 비교에는 원래 평균을 사용합니다.`, `조건을 만족하는 id는 ${rows.map(r => r[0]).join(', ')}이므로 ${rows.length}행입니다.`]);
   },
   'union-distinct': (q, v) => {
     const inputs = [null, [[2, 2, 5, 8], [5, 9]], [[3, 6], [3, 6, 6, 12, 15]], [[4, 7, 7], [7, 10, 13, 4]], [[1, 5, 9, 9], [5, 9, 13]]][v];
@@ -177,7 +177,7 @@ const builders = {
     const rows = t.rows.filter(r => v % 2 ? r[3] < averages[r[2]] : r[3] > averages[r[2]]);
     return scalar(q, [t], `SELECT COUNT(*) AS result FROM STUDENT S\nWHERE S.score ${v % 2 ? '<' : '>'} (SELECT AVG(T.score) FROM STUDENT T WHERE T.dept = S.dept);`, rows.length,
       '상관 조건 T.dept=S.dept 때문에 전체 평균이 아니라 현재 행과 같은 그룹의 평균을 사용합니다. 그룹이 바뀌면 비교 평균도 달라집니다.',
-      [`그룹별 평균: ${Object.entries(averages).map(([key, value]) => `${key}=${value}`).join(', ')}`, `조건을 만족하는 id는 ${rows.map(r => r[0]).join(', ') || '없음'}이며 ${rows.length}행입니다.`]);
+      [`그룹별 평균(표시만 소수 둘째 자리까지 반올림): ${Object.entries(averages).map(([key, value]) => `${key}=${Number(value.toFixed(2))}`).join(', ')}`, `조건을 만족하는 id는 ${rows.map(r => r[0]).join(', ') || '없음'}이며 ${rows.length}행입니다.`]);
   },
   'additional-nullable-distinct-count': (q, v) => {
     const values = [null, [3, null, 3, 9], [null, 4, 7, null, 4, 11, 7], [8, 8, 8, null, null, 12], [2, 5, 9, 14, 2, null, 9, 20]][v];

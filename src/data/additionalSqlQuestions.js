@@ -23,8 +23,8 @@ add('중', 'join-group-threshold', '조인 후 그룹 합계와 HAVING', ['past-
   const selected = [1, 2, 3].filter(id => sums[id - 1] > limit);
   return answer([table('TEAM', ['id', 'label'], [[1, '가'], [2, '나'], [3, '다']]), table('POINTS', ['id', 'team_id', 'score'], rows)],
     `SELECT T.id, SUM(P.score) AS total\nFROM TEAM T JOIN POINTS P ON T.id = P.team_id\nGROUP BY T.id\nHAVING SUM(P.score) > ${limit}\nORDER BY T.id;`, selected.map(id => `${id} ${sums[id - 1]}`).join('\n'),
-    '조인은 팀마다 여러 점수 행을 연결하고 GROUP BY는 연결된 행을 팀별로 묶습니다. HAVING은 집계가 끝난 합계에 조건을 적용합니다. 원본 점수 한 건이 조건을 넘는지 검사하는 WHERE와 구분합니다.',
-    [`팀별 합계는 ${sums.join(', ')}입니다.`, `${limit}보다 큰 팀 ${selected.join(', ')}를 id 오름차순으로 출력합니다.`]);
+    '조인 결과를 팀별로 묶어 SUM(P.score)를 구합니다. HAVING은 개별 행에 조건을 적용하는 WHERE와 달리 그룹별 합계를 검사합니다.',
+    [`팀 1, 2, 3의 합계는 각각 ${sums.join(', ')}입니다.`, `합계가 ${limit}보다 큰 팀은 ${selected.join(', ')}입니다. T.id 오름차순으로 팀 번호와 합계를 출력합니다.`]);
 });
 add('중', 'update-average-filter', '서브쿼리 기준의 UPDATE 후 조회', ['past-2024-2-q3'], v => {
   const scores = [10 + v, 20 + v, 30 + v, 40 + v], avg = scores.reduce((s, n) => s + n, 0) / scores.length, bonus = v + 6;
@@ -46,7 +46,7 @@ add('상', 'nested-average-correlated', '외부 행과 중첩 평균 서브쿼�
   const count = a.filter(row => {
     const ids = a.filter(other => other[1] < row[1]).map(other => other[0]), values = b.filter(other => ids.includes(other[0])).map(other => other[1]);
     const avg = values.length ? values.reduce((s, n) => s + n, 0) / values.length : null;
-    trace.push(`A.id=${row[0]}: 비교 평균은 ${avg === null ? 'NULL' : avg}입니다.`);
+    trace.push(avg === null ? `A.id=${row[0]}에서는 평균을 구할 행이 없어 AVG가 NULL입니다. 비교 결과가 UNKNOWN이므로 제외합니다.` : `A.id=${row[0]}에서 대상 값은 [${values.join(', ')}]입니다. 평균은 (${values.join('+')})/${values.length}이고 ${row[1]} > 평균은 ${row[1] > avg ? '참' : '거짓'}입니다.`);
     return avg !== null && row[1] > avg;
   }).length;
   return answer([table('A', ['id', 'amount'], a), table('B', ['id', 'reward'], b)],
