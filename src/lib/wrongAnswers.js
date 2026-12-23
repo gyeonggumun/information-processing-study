@@ -1,4 +1,5 @@
 import { getCodeProblemTitle } from './codePractice.js';
+import { getPracticeType } from './practiceHistory.js';
 
 const examSubjects = new Set(['소프트웨어 설계', '소프트웨어 개발', '데이터베이스 구축', '정보시스템 구축관리', '정보시스템 구축 관리']);
 
@@ -41,7 +42,7 @@ export function summarizeWrongAnswers(attempts, questionMap) {
 
   const pending = [...latest.entries()]
     .filter(([key, attempt]) => !attempt.is_correct && questionMap.has(key))
-    .map(([key, attempt]) => ({ key, type: attempt.practice_type, question: questionMap.get(key) }));
+    .map(([key, attempt]) => ({ key, type: attempt.practice_type, category: getPracticeType(attempt), question: questionMap.get(key) }));
   const resolvedCount = [...everWrong].filter((key) => latest.get(key)?.is_correct).length;
   const unavailableCount = [...latest.entries()].filter(([key, attempt]) => !attempt.is_correct && !questionMap.has(key)).length;
 

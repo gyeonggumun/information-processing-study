@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { summarizeWrongAnswers, wrongAnswerPresentation } from '../src/lib/wrongAnswers.js';
+import { summarizePracticeHistory, summarizePracticeStatistics } from '../src/lib/practiceHistory.js';
 import { matchesWrittenAnswer } from '../src/lib/writtenAnswer.js';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -47,8 +48,13 @@ for (const type of ['C','Java','Python','SQL']) assert.deepEqual(wrongAnswerPres
 const mockId = '\0wrong-title-attempts';
 const server = await createServer({ configFile:false,plugins:[react(),{
   name:'wrong-title-attempts',enforce:'pre',
-  resolveId(id) { if (id === '../hooks/usePracticeAttempts') return mockId; },
-  load(id) { if (id === mockId) return 'let records=[];export function setRecords(value){records=value}export function usePracticeAttempts(){return {attempts:records,isLoading:false,error:"",refresh(){}}}'; },
+  resolveId(id) { if (['./usePracticeAttempts', '../contexts/AuthContext'].includes(id)) return mockId; },
+  load(id) { if (id === mockId) return `
+    let records = [], appRole = 'pro', error = '';
+    export function setRecords(value, role = 'pro', message = '') { records = value; appRole = role; error = message; }
+    export function useAuth() { return { appRole }; }
+    export function usePracticeAttempts() { return { attempts: records, isLoading: false, error, refresh() {} }; }
+  `; },
 }],optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false} });
 try {
   const { practiceQuestions,previousQuestions,codeQuestions } = await server.ssrLoadModule('/src/data/studyData.js');
@@ -96,4 +102,49 @@ try {
     assert.equal(historyTitles[index], language === 'SQL' ? 'SQL 쿼리 문제' : `${language} 코드 문제`, `${q.id}: 풀이 기록 제목 중립 표시`);
   }
   console.log('PASS: 현재·보관·복원·유사 코드의 풀이 기록 목록에서도 개념 제목 미노출');
+  const { useReviewRecords } = await server.ssrLoadModule('/src/hooks/useReviewRecords.js');
+  const mixed = [practiceQuestions[0], restoredExamQuestions[0], similarExamQuestions[0], previousSimilarExamQuestions[0]]
+    .map(q => attempt('exam', q.id, false));
+  const review = key => {
+    let result;
+    function Probe() { result = useReviewRecords(key); return null; }
+    renderToStaticMarkup(createElement(Probe));
+    return result.reviewKey;
+  };
+  const render = component => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(component)));
+  assert.deepEqual(summarizeWrongAnswers(mixed, all).pending.map(row => row.category), ['exam', 'restored', 'similar', 'similar']);
+  for (const role of ['user', 'pro', 'admin']) {
+    setRecords(mixed, role);
+    for (const component of [Page, History]) {
+      const markup = render(component);
+      assert.equal(markup.match(/class="wrong-question-title"/g)?.length, role === 'user' ? 1 : 4);
+      for (const type of ['restored', 'similar']) assert.equal(markup.includes('value="' + type + '"'), role !== 'user');
+    }
+    for (const [index, record] of mixed.entries()) {
+      const key = 'exam:' + record.question_id;
+      assert.equal(review(key), role === 'user' && index > 0 ? null : key);
+    }
+  }
+  const solved = { ...mixed[1], is_correct: true };
+  const retried = [solved, ...mixed];
+  setRecords(retried);
+  assert.equal(review('exam:' + solved.question_id), 'exam:' + solved.question_id);
+  const reviewed = summarizeWrongAnswers(retried, all);
+  assert.equal(reviewed.resolvedCount, 1);
+  assert.equal(reviewed.pending.length, 3);
+  const latest = summarizePracticeHistory(retried)[0];
+  assert.equal(latest.count, 2);
+  assert.equal(latest.attempt.is_correct, true);
+  const stats = summarizePracticeStatistics(retried);
+  assert.equal(stats.total.wrongSubmissions, reviewed.totalWrongAttempts);
+  assert.deepEqual(stats.byType.get('restored'), { solved: 1, submissions: 2, firstCorrect: 0, wrongSubmissions: 1 });
+  setRecords([]);
+  assert.equal(review('exam:' + solved.question_id), null);
+  setRecords(mixed, 'pro', '조회 실패');
+  for (const component of [Page, History]) {
+    const markup = render(component);
+    assert.match(markup, /조회 실패/);
+    assert.doesNotMatch(markup, /wrong-question-title|다시 풀 수 있는 오답이 없습니다|아직 풀었던 문제가 없습니다/);
+  }
+  console.log('PASS: 기출·복원·유사 분리, 일반·Pro·관리자 열람, 재풀이 후 해설 유지, 기록 초기화와 조회 실패');
 } finally { await server.close(); }

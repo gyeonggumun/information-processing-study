@@ -28,7 +28,8 @@ function createPracticeCounts() {
   return { solved: 0, submissions: 0, firstCorrect: 0, wrongSubmissions: 0 };
 }
 
-function getStatisticsType({ practice_type: type, question_id: questionId }) {
+// 실기 복원·유사도 DB에는 exam으로 저장하므로 화면 분류와 기록 키를 구분한다.
+export function getPracticeType({ practice_type: type, question_id: questionId }) {
   if (type === 'exam' && questionId.startsWith('past-')) return 'restored';
   if (type === 'exam' && questionId.startsWith('similar-')) return 'similar';
   return type;
@@ -42,7 +43,7 @@ export function summarizePracticeStatistics(attempts) {
   // 저장 기록은 최신순이므로 역순으로 순회하면 각 문제의 첫 제출부터 만납니다.
   for (let index = attempts.length - 1; index >= 0; index--) {
     const attempt = attempts[index];
-    const type = getStatisticsType(attempt);
+    const type = getPracticeType(attempt);
     if (!byType.has(type)) byType.set(type, createPracticeCounts());
     const key = practiceKey(attempt.practice_type, attempt.question_id);
     const isFirst = !seen.has(key);
