@@ -52,6 +52,7 @@ for (const optimization of ['-O0', '-O2']) {
   for (let i = 0; i < sections.length; i += 2) {
     const question = cCodeQuestions[i / 2];
     assert.equal(sections[i], question.id);
+    assert.equal(sections[i + 1].trimEnd().replaceAll('\r\n', '\n'), question.answerText.trimEnd(), question.id);
     assert(isCodeOutputCorrect(sections[i + 1], question.answerText), `${question.id}: 실제=${sections[i + 1].trim()}, 예상=${question.answerText}`);
   }
   console.log(`${optimization}: C ${cCodeQuestions.length}문항 실행 출력 일치`);

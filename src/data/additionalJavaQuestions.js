@@ -21,9 +21,10 @@ add('중', 'field-method-alias', '부모 필드 수정과 자식 메서드 호�
 });
 add('중', 'catch-finally-counter', '예외 분기와 finally의 누적 상태', ['past-2025-1-q5', 'past-2024-3-q18'], v => {
   const n = v + 2, value = n % 2 === 0 ? -n : n * 3;
-  return codeAnswer(javaProgram(`        int first = run(${n});\n        int second = run(${n + 1});\n        System.out.print(first + " " + second + " " + total);`, '    static int total = 0;\n    static int run(int n) {\n        try {\n            total += n;\n            if (n % 2 == 0) throw new IllegalArgumentException();\n            return n * 3;\n        } catch (IllegalArgumentException e) {\n            return -n;\n        } finally {\n            total += 10;\n        }\n    }'), `${value} ${(n + 1) % 2 === 0 ? -(n + 1) : (n + 1) * 3} ${2 * n + 21}`,
+  const second = (n + 1) % 2 === 0 ? -(n + 1) : (n + 1) * 3;
+  return codeAnswer(javaProgram(`        int first = run(${n});\n        int second = run(${n + 1});\n        System.out.print(first + " " + second + " " + total);`, '    static int total = 0;\n    static int run(int n) {\n        try {\n            total += n;\n            if (n % 2 == 0) throw new IllegalArgumentException();\n            return n * 3;\n        } catch (IllegalArgumentException e) {\n            return -n;\n        } finally {\n            total += 10;\n        }\n    }'), `${value} ${second} ${2 * n + 21}`,
     '짝수 인수는 예외를 발생시켜 catch의 음수 값을 반환하고 홀수 인수는 try의 세 배를 반환합니다. 어느 경로로 반환하든 finally는 실행되어 static total에 10을 더합니다. 반환값과 공유 필드의 누적값은 서로 다른 상태입니다.',
-    [`run(${n})의 반환값은 ${value}입니다.`, `다음 인수 ${n + 1}은 반대 경로로 반환합니다.`, `total은 두 인수와 finally의 20을 합한 ${2 * n + 21}입니다.`], ['int first =', 'int second =', 'total += 10']);
+    [`run(${n})은 ${n % 2 === 0 ? '짝수라 catch에서 부호를 바꿔' : '홀수라 try에서 세 배로 계산해'} 반환값이 ${value}입니다. finally까지 실행한 뒤 total은 ${n + 10}입니다.`, `run(${n + 1})은 ${(n + 1) % 2 === 0 ? '짝수라 catch에서 부호를 바꿔' : '홀수라 try에서 세 배로 계산해'} 반환값이 ${second}입니다.`, `두 번째 finally까지 실행하면 total = ${n + 10} + ${n + 1} + 10 = ${2 * n + 21}입니다.`], ['int first =', 'int second =', 'total += 10']);
 });
 add('중', 'nested-array-clone', '이차원 배열의 바깥 복사와 행 교체', ['past-2024-2-q1', 'past-2025-2-q15'], v => {
   const n = v + 3;
@@ -35,7 +36,7 @@ add('상', 'bounded-generic-overload', '제네릭 상한과 오버로딩의 선�
   const n = v + 12;
   return codeAnswer(javaProgram(`        Box<Integer> box = new Box<>(${n});\n        Object alias = box.value;\n        System.out.print(box.emit() + select(box.value) + select(alias) + " " + box.value);`, '    static String select(Object n) { return "O"; }\n    static String select(Number n) { return "N"; }\n    static String select(Integer n) { return "I"; }\n    static class Box<T extends Number> {\n        T value;\n        Box(T value) { this.value = value; }\n        String emit() { return select(value); }\n    }'), `NIO ${n}`,
     'Box 내부의 T는 Number 상한을 가지므로 select(Number)를 선택합니다. main에서 box.value의 타입은 Integer여서 Integer 오버로드를 선택하고 Object 별칭에서는 Object 오버로드를 선택합니다. 같은 객체라도 오버로딩 선택에 사용하는 호출식의 선언 타입이 다릅니다.',
-    ['emit 안의 T 상한은 Number라서 N입니다.', 'main의 Integer 값은 I, Object 별칭은 O를 선택합니다.', `실제 저장한 정수는 ${n}이므로 NIO 뒤에 이 값을 출력합니다.`], ['String emit()', 'Object alias =', 'System.out.print']);
+    ['emit 안에서 T는 Number의 하위 타입으로 보장됩니다. Object보다 Number가 구체적이고 Integer는 보장되지 않으므로 select(Number)가 선택됩니다.', '첫 글자는 N입니다. main에서 box.value는 Integer 타입이므로 I, 같은 값을 담은 alias는 Object 타입이므로 O가 붙습니다.', `실제 저장한 정수는 ${n}이므로 NIO 뒤에 이 값을 출력합니다.`], ['String emit()', 'Object alias =', 'System.out.print']);
 });
 add('상', 'constructor-dispatch-state', '생성자 중 재정의 호출과 필드 초기화', ['past-2024-1-q10', 'past-2025-1-q13'], v => {
   const n = v + 4;

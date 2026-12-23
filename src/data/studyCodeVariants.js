@@ -41,7 +41,7 @@ const generators = {
     const steps = [];
     function visit(k) {
       const saved = state++;
-      steps.push(['int save', `n=${k}에서 save=${saved}를 따로 보관하고 공유 변수는 ${state}이 된다.`]);
+      steps.push(['int save', `n=${k}에서 s++의 증가 전 값(${saved})을 save에 보관한다. 공유 변수 s의 새 값은 ${state}이다.`]);
       if (!k) return saved;
       const prev = visit(k - 1);
       state += k;
@@ -228,7 +228,7 @@ print(*m[1], *m[2])`, `${x+1} ${1+x*y} ${x+2} ${1+(2*x+2)*y}`, '리스트를 곱
       ['m[1] =', '0행과 2행은 하나의 행을 공유하고 1행만 복사본이다.'],
       ['m[i][1]', `i=0에서 공유 행은 [${x}, ${1+x*y}]이다.`],
       ['m[i][1]', `i=1에서 독립 행은 [${x+1}, ${1+x*y}]이다. 곱셈 기준은 0행이다.`],
-      ['m[i][1]', `i=2에서 공유 행의 첫 값은 ${x+2}다. 두 번째 값은 ${1+x*y}+${x+2}×${y}=${1+(2*x+2)*y}가 된다.`]);
+      ['m[i][1]', `i=2에서 공유 행의 첫 값은 ${x+2}이다. 0행도 함께 바뀌므로 두 번째 값은 ${1+x*y}+${x+2}×${y}=${1+(2*x+2)*y}이다.`]);
   },
   'left-count'(i) {
     const [first, second, last] = [[12, 20, 10], [30, 4, 4], [8, 7, 14], [11, 5, 15], [4, 13, 8]][i];

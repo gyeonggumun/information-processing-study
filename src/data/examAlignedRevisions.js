@@ -27,8 +27,8 @@ const cRevisions = {
       cProgram('int q[5], front = 0, rear = 0;\nvoid put(int n) {\n    int next = (rear + 1) % 5;\n    if (next == front) return;\n    q[rear] = n;\n    rear = next;\n}\nint get(void) {\n    if (front == rear) return -1;\n    int value = q[front];\n    front = (front + 1) % 5;\n    return value;\n}', `    put(${8 + v});\n    put(${13 + v});\n    put(${21 + v});\n    int a = get();\n    put(${34 + v});\n    put(${55 + v});\n    put(${89 + v});\n    int b = get();\n    put(${6 + v});\n    printf("%d %d %d %d %d", a, b, front, rear, q[(rear + 4) % 5]);`),
       `${first} ${second} ${front} ${rear} ${last}`,
       '배열 다섯 칸 중 한 칸을 비워 빈 큐와 가득 찬 큐를 구분하므로 실제 용량은 네 개입니다. rear는 다음 삽입 위치, front는 다음 삭제 위치이며 인덱스 4 다음은 0입니다. 꽉 찬 상태의 put은 값을 덮어쓰지 않고 무시됩니다.',
-      [`첫 get은 ${first}를 꺼내고 front=1이 됩니다.`, `${89 + v} 삽입 시 큐가 가득 차 있어 해당 값은 저장되지 않습니다.`, `둘째 get은 ${second}입니다. 마지막 삽입 후 front=${front}, rear=${rear}, 마지막 값=${last}입니다.`],
-      ['int a = get()', `put(${89 + v})`, 'printf('], ['past-2025-2-q12']);
+      [`세 값을 넣으면 rear=3입니다. 첫 get은 q[0]에 있던 값(${first})을 반환하고 front를 1로 옮깁니다.`, `두 번 더 넣으면 rear=0입니다. (0+1)%5가 front와 같아 ${89 + v} 삽입은 건너뜁니다.`, `두 번째 get의 반환값은 ${second}입니다. 이제 front=${front}이므로 q[0]에 새 값(${last})을 넣고 rear=${rear}로 이동합니다.`, `마지막 값의 인덱스는 (rear+4)%5=0이므로 출력은 ${first} ${second} ${front} ${rear} ${last}입니다.`],
+      ['int a = get()', `put(${89 + v})`, 'int b = get()', 'printf('], ['past-2025-2-q12']);
   },
   'backtrack-restore': (v) => {
     const text = ['BUFFER', 'ROUTER', 'MEMORY', 'SCHEMA', 'MODULE'][v], at = v % 3 + 1, letter = String.fromCharCode(75 + v);
@@ -58,8 +58,8 @@ const javaRevisions = {
       javaProgram(`    static class Parent {\n        int value = ${parent};\n        static int kind() { return ${pKind}; }\n        int read() { return value; }\n    }\n    static class Child extends Parent {\n        int value = ${child};\n        static int kind() { return ${cKind}; }\n        int read() { return super.value + value; }\n    }`, '        Parent p = new Child();\n        Child c = (Child)p;\n        System.out.print(p.kind() + " " + c.kind() + " " + p.read() + " " + p.value);'),
       `${pKind} ${cKind} ${parent + child} ${parent}`,
       'static 메서드는 객체의 실제 종류가 아니라 호출식의 선언 타입에 따라 선택됩니다. 인스턴스 read는 실제 객체 Child의 재정의가 실행됩니다. 필드 value는 메서드와 달리 선언 타입을 기준으로 읽고 super.value는 부모 필드를 지정합니다.',
-      [`p.kind()와 c.kind()는 각각 ${pKind}, ${cKind}입니다.`, `p.read()는 Child.read를 실행하여 부모·자식 필드의 합 ${parent + child}를 반환합니다.`, `p.value는 Parent 필드이므로 ${parent}입니다.`],
-      ['System.out.print', 'int read() { return super', 'Parent p ='], ['past-2025-2-q10', 'past-2024-3-q11']);
+      [`p의 선언 타입은 Parent, c의 선언 타입은 Child입니다. 정적 메서드 kind는 선언 타입에 따라 각각 ${pKind}, ${cKind}입니다.`, `p.read()는 실제 객체 Child의 구현을 호출합니다. super.value + value는 ${parent} + ${child} = ${parent + child}입니다.`, `p.value는 메서드 호출이 아닌 필드 접근입니다. p의 선언 타입 Parent의 필드 값 (${parent})이 마지막에 출력됩니다.`],
+      ['Child c =', 'int read() { return super', 'System.out.print'], ['past-2025-2-q10', 'past-2024-3-q11']);
   },
   'comparator-order': (v) => {
     const text = ['ARRAY', 'CLASS', 'VALUE', 'STACK', 'FIELD'][v];
@@ -67,7 +67,7 @@ const javaRevisions = {
       javaProgram('    static String choose(Object value) { return "O"; }\n    static String choose(String value) { return "S"; }\n    static class Box<T> {\n        T value;\n        Box(T value) { this.value = value; }\n        String emit() { return choose(value); }\n    }', `        Box<String> box = new Box<>("${text}");\n        Object alias = box.value;\n        System.out.print(box.emit() + choose(box.value) + choose(alias) + " " + box.value.length());`),
       `OSO ${text.length}`,
       '오버로딩은 호출 위치에서 알 수 있는 선언 타입으로 결정합니다. Box의 emit 안에서 T의 상한은 Object이므로 choose(Object)를 선택합니다. main의 box.value는 String이고 alias는 Object이므로 동일한 문자열 객체여도 서로 다른 오버로드가 선택됩니다.',
-      ['emit 내부의 T는 Object로 취급되어 O를 반환합니다.', 'main에서 String 타입 값은 S, Object 타입 별칭은 O를 반환합니다.', `실제 문자열 ${text}의 길이는 ${text.length}입니다.`],
+      ['emit을 컴파일할 때 T에 보장되는 상한은 Object입니다. String 전용 메서드를 고를 수 없어 choose(Object)의 O를 얻습니다.', 'main에서 box.value의 선언 타입은 String이라 S를 얻습니다. alias는 같은 문자열을 가리키지만 선언 타입이 Object라 O를 얻습니다.', `실제 문자열 ${text}의 길이는 ${text.length}입니다.`],
       ['String emit()', 'Object alias =', 'System.out.print'], ['past-2024-3-q19', 'past-2026-1-q7']);
   },
   'graph-recursion': (v) => {
@@ -75,12 +75,16 @@ const javaRevisions = {
     const child = (x) => x <= 1 ? base : parent(x - 1) + child(x - 2);
     const parent = (x) => x <= 0 ? 1 : child(x - 1) + x;
     const answer = child(n);
+    const returns = [];
+    for (let k = n % 2 + 2; k <= n; k += 2) {
+      returns.push(`Parent.calc(${k - 1}) = ${child(k - 2)} + ${k - 1} = ${parent(k - 1)}이므로 Child.calc(${k}) = ${parent(k - 1)} + ${child(k - 2)} = ${child(k)}입니다.`);
+    }
     return codeResult('override-recursive-calls', '재정의된 메서드의 재귀와 super 호출',
       javaProgram(`    static class Parent {\n        int base = 2;\n        int calc(int n) {\n            if (n <= 0) return 1;\n            return calc(n - 1) + n;\n        }\n    }\n    static class Child extends Parent {\n        int base = ${base};\n        int calc(int n) {\n            if (n <= 1) return base;\n            return super.calc(n - 1) + calc(n - 2);\n        }\n    }`, `        Parent p = new Child();\n        System.out.print(p.calc(${n}) + " " + p.base + " " + ((Child)p).base);`),
       `${answer} 2 ${base}`,
       'super.calc는 부모 메서드 본문을 실행하지만 그 본문 안의 calc(n-1)는 여전히 실제 객체 Child에 동적 바인딩됩니다. 부모 함수를 호출했다고 이후의 모든 재귀가 부모 구현으로 고정되는 것은 아닙니다. 숨겨진 필드는 선언 타입에 따라 따로 읽습니다.',
-      [`p.calc(${n})는 Child.calc에서 시작하며 n이 1 이하일 때 ${base}를 반환합니다.`, `부모 본문의 재귀도 Child.calc로 돌아가므로 최종 반환값은 ${answer}입니다.`, `p.base는 부모의 2, 형변환 후 base는 자식의 ${base}입니다.`],
-      ['Parent p =', 'return calc(n - 1)', 'System.out.print'], ['past-2023-3-q11', 'past-2025-1-q20']);
+      [`p의 실제 객체는 Child입니다. Child.calc(${n})에서 시작해 Child.calc(${n % 2})까지 내려가면 자식의 base 값(${base})을 반환합니다.`, 'Child.calc(k)는 super.calc(k−1)과 calc(k−2)를 더합니다. 부모 본문의 calc는 다시 자식 메서드를 부르므로 두 경로 모두 Child.calc(k−2)를 사용합니다.', ...returns, `최종 반환값은 ${answer}입니다. 필드는 선언 타입에 따라 p.base는 2, ((Child)p).base는 ${base}입니다.`],
+      ['Parent p =', 'return super.calc(n - 1)', ...returns.map(() => 'return calc(n - 1)'), 'System.out.print'], ['past-2023-3-q11', 'past-2025-1-q20']);
   },
 };
 
