@@ -120,7 +120,7 @@ addFamily('하', 'like-desc-blanks', 'LIKE 패턴과 DESC 빈칸', (v) => {
   const t = students(v), prefix = ['이', '김', '박', '최', '정'][v];
   return blanks([t], `SELECT name FROM STUDENT\nWHERE name LIKE '①'\nORDER BY id ②;`, `${prefix}%, DESC`,
     '접두어 검색은 LIKE 패턴 뒤에 %를 붙이고, 큰 id부터 보려면 DESC를 사용합니다.',
-    [`'${prefix}'으로 시작하는 모든 이름은 '${prefix}%'로 찾습니다.`, '내림차순 지정은 DESC입니다.'], `이름이 '${prefix}'으로 시작하는 학생을 id 내림차순으로 조회합니다. ①, ②의 답을 쉼표로 구분해 작성하세요.`);
+    [`첫 글자가 '${prefix}'인 이름을 찾으려면 그 뒤에 %를 붙입니다. 따옴표는 이미 SQL에 있으므로 ①에는 ${prefix}%만 씁니다.`, 'id가 큰 행부터 정렬하도록 ②에 DESC를 씁니다.'], `이름의 첫 글자가 '${prefix}'인 학생을 id 내림차순으로 조회합니다. ①은 따옴표 없이 쓰고 ②와 쉼표로 구분하세요.`);
 });
 
 // 중: 조인·서브쿼리·집합 연산·데이터 변경 결과 추적.
@@ -128,16 +128,16 @@ addFamily('중', 'inner-join-sum', 'INNER JOIN 후 금액 합계', (v) => {
   const c = customers(), o = orders(v), target = 1 + v % 3;
   const sum = o.rows.filter((row) => row[1] === target && row[3] === '완료').reduce((n, row) => n + row[2], 0);
   return result([c, o], `SELECT SUM(O.amount) AS result\nFROM CUSTOMER C INNER JOIN ORDERS O ON C.id = O.customer_id\nWHERE C.id = ${target} AND O.status = '완료';`, sum,
-    '조인 조건으로 고객과 주문을 연결한 뒤 완료 주문만 합산합니다.',
-    [`고객 ${target}번과 연결되는 주문을 찾습니다.`, `상태가 완료인 주문의 합계는 ${sum}입니다.`], 'result 값을 작성하세요.');
+    'C.id와 O.customer_id가 같은 행끼리 연결합니다. 조인 결과에서 지정한 id와 상태를 모두 만족하는 행의 O.amount만 합산합니다.',
+    [`C.id = ${target}인 행에 연결된 주문 내역을 찾습니다.`, `O.status가 완료인 행의 O.amount를 합하면 ${sum}입니다.`], 'result 값을 작성하세요.');
 });
 
 addFamily('중', 'left-unmatched', 'LEFT JOIN에서 주문 없는 고객', (v) => {
   const c = customers(), o = orders(v), boundary = 1 + v % 3;
   const count = c.rows.filter((row) => row[0] >= boundary && !o.rows.some((order) => order[1] === row[0])).length;
   return result([c, o], `SELECT COUNT(*) AS result\nFROM CUSTOMER C LEFT JOIN ORDERS O ON C.id = O.customer_id\nWHERE C.id >= ${boundary} AND O.id IS NULL;`, count,
-    'LEFT JOIN은 왼쪽 고객을 모두 유지합니다. 매칭 주문이 없으면 오른쪽 열이 NULL입니다.',
-    [`id ${boundary} 이상 고객을 살핍니다.`, `연결된 주문이 없는 고객은 ${count}명입니다.`], 'result 값을 작성하세요.');
+    'LEFT JOIN은 왼쪽 표의 모든 행을 남깁니다. 연결되는 행이 없을 때 오른쪽 열에 채워지는 NULL을 이용해 미연결 행을 찾습니다.',
+    [`먼저 C.id가 ${boundary} 이상인 행을 찾습니다.`, `그중 O.id IS NULL인 행만 세면 ${count}행입니다.`], 'result 값을 작성하세요.');
 });
 
 addFamily('중', 'group-having-sum', 'GROUP BY와 HAVING 합계 기준', (v) => {
@@ -160,16 +160,16 @@ addFamily('중', 'in-subquery', 'IN 서브쿼리로 고객 선택', (v) => {
   const c = customers(), o = orders(v), boundary = 25 + v * 3;
   const ids = new Set(o.rows.filter((row) => row[2] >= boundary && row[3] === '완료').map((row) => row[1]));
   return result([c, o], `SELECT COUNT(*) AS result FROM CUSTOMER\nWHERE id IN (SELECT customer_id FROM ORDERS\n             WHERE amount >= ${boundary} AND status = '완료');`, c.rows.filter((row) => ids.has(row[0])).length,
-    '서브쿼리가 반환한 고객 id 목록으로 외부 CUSTOMER의 id를 검사합니다. 같은 id가 여러 번 나와도 고객 행은 한 번만 셉니다.',
-    [`완료 주문 중 ${boundary} 이상인 고객 id를 모읍니다.`, 'IN 목록에 속한 고객을 셉니다.'], 'result 값을 작성하세요.');
+    '서브쿼리에서 얻은 customer_id 목록과 바깥 CUSTOMER의 id를 비교합니다. 목록에 같은 값이 반복되어도 바깥 행이 중복되지는 않습니다.',
+    [`status가 완료이고 amount 값이 ${boundary} 이상인 행에서 customer_id를 모읍니다.`, '이 목록에 id가 포함된 바깥 행의 수를 셉니다.'], 'result 값을 작성하세요.');
 });
 
 addFamily('중', 'exists-correlated', 'EXISTS 상관 서브쿼리', (v) => {
   const c = customers(), o = orders(v), boundary = 20 + v * 5;
   const count = c.rows.filter((row) => o.rows.some((order) => order[1] === row[0] && order[2] > boundary)).length;
   return result([c, o], `SELECT COUNT(*) AS result FROM CUSTOMER C\nWHERE EXISTS (SELECT 1 FROM ORDERS O\n              WHERE O.customer_id = C.id AND O.amount > ${boundary});`, count,
-    'EXISTS는 외부 고객마다 조건을 만족하는 주문이 한 건이라도 있는지만 검사합니다.',
-    [`각 고객에 대해 금액이 ${boundary} 초과인 주문 존재 여부를 확인합니다.`, `존재하는 고객은 ${count}명입니다.`], 'result 값을 작성하세요.');
+    'EXISTS는 바깥 행마다 하위 질의가 한 행 이상을 반환하는지 검사합니다. 일치하는 행이 여러 개여도 해당 바깥 행은 한 번만 셉니다.',
+    [`각 C.id에 대해 O.customer_id가 같고 O.amount 값이 ${boundary}보다 큰 행이 있는지 확인합니다.`, `하위 질의의 결과가 비어 있지 않은 바깥 행은 ${count}개입니다.`], 'result 값을 작성하세요.');
 });
 
 addFamily('중', 'union-distinct', 'UNION의 중복 제거', (v) => {
@@ -192,7 +192,7 @@ addFamily('중', 'update-select', 'UPDATE 후 조회 결과', (v) => {
   const count = t.rows.filter((row) => row[3] + (row[2] === '개발' ? bonus : 0) >= boundary).length;
   return result([t], `UPDATE STUDENT SET score = score + ${bonus} WHERE dept = '개발';\nSELECT COUNT(*) AS result FROM STUDENT WHERE score >= ${boundary};`, count,
     'UPDATE의 WHERE에 해당하는 개발 부서 점수만 올린 후 두 번째 SELECT를 실행합니다.',
-    [`개발 부서 세 학생의 score에 ${bonus}를 더합니다.`, `변경된 표에서 ${boundary} 이상인 학생은 ${count}명입니다.`], '두 SQL문을 순서대로 실행한 뒤 result 값을 작성하세요.');
+    [`dept가 개발인 세 행의 score를 각각 ${bonus}만큼 높입니다.`, `변경된 표에서 ${boundary} 이상인 학생은 ${count}명입니다.`], '두 SQL문을 순서대로 실행한 뒤 result 값을 작성하세요.');
 });
 
 addFamily('중', 'delete-select', 'DELETE 후 집계 결과', (v) => {

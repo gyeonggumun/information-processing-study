@@ -24,7 +24,7 @@ add('중', 'inherit-shared-history', '상속 메서드와 클래스 리스트의
   const n = v + 4;
   return codeAnswer(`class Base:\n    history = []\n    def __init__(self, n):\n        self.n = n\n        self.history.append(n)\n    def value(self):\n        return self.n\n\nclass Child(Base):\n    def value(self):\n        return super().value() * 2\n\na = Child(${n})\nb = Base(${n + 3})\na.history = a.history[:]\na.history.append(a.value())\nprint(a.value(), b.value(), len(Base.history), sum(a.history))`, `${n * 2} ${n + 3} 2 ${4 * n + 3}`,
     '자식이 생성자를 재정의하지 않아 부모 생성자가 실행됩니다. 두 객체는 처음 클래스 리스트를 공유하지만 a.history에 슬라이스 복사본을 대입하면 a만 별도 리스트를 갖습니다. 자식 value는 super의 반환값을 두 배로 만들며 원래 n 자체를 변경하지 않습니다.',
-    [`클래스 history에는 ${n}, ${n + 3} 두 값이 들어갑니다.`, `자식 메서드는 ${n * 2}를 반환하고 a 전용 리스트에 이 값을 추가합니다.`, `부모 공유 리스트 길이는 2, a 리스트의 합은 ${4 * n + 3}입니다.`], ['b = Base', 'a.history =', 'a.history.append']);
+    [`두 객체를 생성하면 클래스의 history는 [${n}, ${n + 3}]이 됩니다.`, '슬라이스로 새 리스트를 만들어 a.history에 대입합니다. 이제 a가 리스트를 바꿔도 Base.history와 b.history는 그대로입니다.', `a.value()는 부모의 반환값을 두 배로 계산합니다. a 전용 리스트에 ${n}×2=${2*n}만 추가합니다.`, `b.value()는 ${n + 3}입니다. 공유 리스트 길이는 2이고 a 전용 리스트의 합은 ${n}+${n+3}+${2*n}=${4*n+3}입니다.`], ['b = Base', 'a.history =', 'a.history.append(a.value())', 'print(a.value()']);
 });
 add('중', 'split-row-fold', '문자열 분리와 행별 합계 누적', ['past-2024-2-q20', 'past-2025-3-q9'], v => {
   const rows = [[v + 2, v + 5], [v + 3, v + 7], [v + 4, v + 9]], sums = rows.map(r => r[0] + r[1]);

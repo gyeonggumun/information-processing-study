@@ -120,9 +120,16 @@ addFamily('중', 'branch-recursion', '분기 재귀와 반환식', '재귀', (v)
 
 addFamily('중', 'static-state', 'static 지역 변수의 누적', '정적 변수', (v) => {
   const args = [v + 2, 1, v % 3 + 3], start = v + 1; let state = start;
-  const out = args.map((x) => { state += x; return state * 2 - x; });
+  const trace = [];
+  const out = args.map((x, i) => {
+    const before = state;
+    state += x;
+    const value = state * 2 - x;
+    trace.push(`${i + 1}번째 호출에서 state = ${before} + ${x} = ${state}입니다. 반환값은 ${state}×2−${x}=${value}이고 state에는 ${state}만 남습니다.`);
+    return value;
+  });
   return caseResult(program(`    int a = next(${args[0]});\n    int b = next(${args[1]});\n    int c = next(${args[2]});\n    printf("%d %d %d", a, b, c);`, `int next(int x) {\n    static int state = ${start};\n    state += x;\n    return state * 2 - x;\n}`), out.join(' '),
-    'static 지역 변수는 함수 호출이 끝나도 값을 유지하며 초기화는 한 번만 수행됩니다. 매개변수 x는 매 호출 새로 생기지만 state는 이전 호출의 값에서 이어집니다.', args.map((x, i) => `${i + 1}번째 호출: x=${x}, 반환=${out[i]}`));
+    'static 지역 변수는 함수 호출이 끝나도 값을 유지하며 초기화는 한 번만 수행됩니다. 매개변수 x는 매 호출 새로 생기지만 state는 이전 호출의 값에서 이어집니다.', trace);
 });
 
 addFamily('중', 'row-pointer', '2차원 배열과 행 포인터', '다차원 배열', (v) => {

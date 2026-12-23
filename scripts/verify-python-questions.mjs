@@ -43,6 +43,7 @@ const actual = JSON.parse(output);
 assert.equal(actual.length, pythonCodeQuestions.length);
 for (let i = 0; i < actual.length; i += 1) {
   const question = pythonCodeQuestions[i];
+  assert.equal(actual[i].trimEnd().replaceAll('\r\n', '\n'), question.answerText.trimEnd(), question.id);
   assert(isCodeOutputCorrect(actual[i], question.answerText),
     question.id + ': 실제=' + actual[i].trim() + ', 예상=' + question.answerText);
 }
