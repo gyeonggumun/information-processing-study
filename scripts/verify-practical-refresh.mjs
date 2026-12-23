@@ -68,6 +68,18 @@ Object.values(code).forEach(bank => assert.equal(bank.length, 210));
 const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false } });
 try {
   const actual = await server.ssrLoadModule('/src/data/studyData.js');
+  for (const [id, accepted, rejected] of [
+    ['practice-systems-017', 'SRT', 'SJF'],
+    ['practice-systems-019', 'RR', 'SRTF'],
+    ['practice-systems-045', '해밍 코드', 'CRC'],
+    ['practice-database-007', '속성', '튜플'],
+    ['practice-development-041', '변경 조건/결정 커버리지', '조건 결정 커버리지'],
+    ['study-practice-database-002-v2', 'AC', 'CA'],
+  ]) {
+    const question = actual.practiceQuestions.find(q => q.id === id);
+    assert(question && matchesWrittenAnswer(question, accepted), id);
+    assert(!matchesWrittenAnswer(question, rejected), id);
+  }
   const assigned = Object.values(writtenLessons).flatMap(levels => Object.values(levels).flat());
   assert.deepEqual([...assigned, ...writtenReplacements.map(([id]) => id)].sort(), written.map(q => q.id).sort());
   const covered = new Set();
