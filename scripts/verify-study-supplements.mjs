@@ -58,6 +58,10 @@ for (const subject of subjects) {
 }
 
 assert(added >= 55 && selected >= 36);
+const definitions = new Map(allPatterns.map(([name, meaning]) => [name, meaning]));
+assert.match(definitions.get('제2정규형 (2NF)'), /비주요 속성.*후보키/, '기본키 이외의 후보키도 검사');
+assert.match(definitions.get('제3정규형 (3NF)'), /슈퍼키.*주요 속성/, '3NF 주요 속성 예외');
+assert.match(definitions.get('BCNF'), /비자명.*슈퍼키/, 'BCNF 결정자에 최소성을 요구하지 않음');
 assert(!allPatterns.some(([name]) => name === '조건/결정 커버리지 (MC/DC)'));
 assert(allPatterns.some(([name]) => name === '조건/결정 커버리지 (C/DC)'));
 assert(allPatterns.some(([name]) => name === '변경 조건/결정 커버리지 (MC/DC)'));
