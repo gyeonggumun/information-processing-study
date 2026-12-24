@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { normalizeSummaryPreferences } from '../lib/examSummaryPreferences';
 
+// 학습하기와 실기 요약 사이를 이동해도 앞 화면의 저장이 끝난 뒤 같은 계정의 목록을 읽는다.
+const pendingWrites = new Map();
+
 const readPreferences = (userId) => supabase.from('exam_summary_preferences')
   .select('card_order, hidden_card_ids').eq('user_id', userId).maybeSingle();
 
@@ -33,6 +36,9 @@ export function useExamSummaryPreferences(userId, defaultOrder, availableOrder =
     async function load() {
       try {
         if (!userId) return;
+        const pending = pendingWrites.get(userId);
+        const failed = pending && await pending.then(result => Boolean(result.error), () => true);
+        if (!isCurrent()) return;
         let result = await readPreferences(userId);
         if (result.error) throw result.error;
         if (!isCurrent()) return;
@@ -48,7 +54,10 @@ export function useExamSummaryPreferences(userId, defaultOrder, availableOrder =
           result = await readPreferences(userId);
           if (result.error) throw result.error;
         }
-        if (isCurrent()) setState({ userId, status: 'ready', preferences: normalizeSummaryPreferences(result.data, defaultOrder, availableOrder, previousDefaults), error: '', saved: false });
+        if (isCurrent()) setState({
+          userId, status: 'ready', preferences: normalizeSummaryPreferences(result.data, defaultOrder, availableOrder, previousDefaults),
+          error: failed ? '이전 화면의 저장 결과를 확인하지 못해 계정에 저장된 목록을 불러왔습니다.' : '', saved: false,
+        });
       } catch {
         if (isCurrent()) setState((current) => ({ ...current, status: 'error', error: '실기 요약 목록을 불러오지 못했습니다. 다시 불러와 주세요.' }));
       }
@@ -59,7 +68,7 @@ export function useExamSummaryPreferences(userId, defaultOrder, availableOrder =
 
   const ready = Boolean(userId) && state.userId === userId && state.status === 'ready';
   const persistPreferences = async (next) => {
-    if (!ready || savePending.current) return false;
+    if (!ready || savePending.current || pendingWrites.has(userId)) return false;
     const requestGeneration = generation.current;
     const isCurrent = () => generation.current === requestGeneration && activeUserId.current === userId;
     const previous = state.preferences;
@@ -67,9 +76,11 @@ export function useExamSummaryPreferences(userId, defaultOrder, availableOrder =
     setIsSaving(true);
     setState((current) => ({ ...current, preferences: next, error: '', saved: false }));
     try {
-      const { data, error } = await supabase.from('exam_summary_preferences').upsert({
+      const write = Promise.resolve(supabase.from('exam_summary_preferences').upsert({
         user_id: userId, card_order: next.cardOrder, hidden_card_ids: next.hiddenCardIds,
-      }, { onConflict: 'user_id' }).select('card_order, hidden_card_ids').single();
+      }, { onConflict: 'user_id' }).select('card_order, hidden_card_ids').single());
+      pendingWrites.set(userId, write);
+      const { data, error } = await write;
       if (error) throw error;
       if (!isCurrent()) return false;
       setState((current) => ({ ...current, preferences: normalizeSummaryPreferences(data, defaultOrder, availableOrder), saved: true }));
@@ -78,6 +89,7 @@ export function useExamSummaryPreferences(userId, defaultOrder, availableOrder =
       if (isCurrent()) setState((current) => ({ ...current, preferences: previous, error: '변경을 저장하지 못해 기존 목록으로 되돌렸습니다. 다시 시도해 주세요.' }));
       return false;
     } finally {
+      pendingWrites.delete(userId);
       if (isCurrent()) { savePending.current = false; setIsSaving(false); }
     }
   };

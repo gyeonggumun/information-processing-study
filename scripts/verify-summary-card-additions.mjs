@@ -21,7 +21,7 @@ await build({
     },
     load(id) {
       if (id === '\0summary-auth') return 'export let role; export const setRole = value => {role=value}; export const useAuth = () => ({user:{id:"fixture-owner"},appRole:role});';
-      if (id === '\0summary-favorites') return 'export const useFavorites = () => ({error:"",isFavorite:()=>false,toggleFavorite:()=>{}});';
+      if (id === '\0summary-favorites') return 'export const useFavorites = () => ({error:"",canEdit:true,isFavorite:()=>false,toggleFavorite:()=>{}});';
       if (id === '\0summary-preferences') return `
         import {defaultSummaryOrder} from ${modulePath('src/data/examSummaryCatalog.js')};
         export let requestedUser;
