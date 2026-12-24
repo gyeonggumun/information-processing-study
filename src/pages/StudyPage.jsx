@@ -32,7 +32,7 @@ function SubjectLibrary({ subject }) {
   const cards = studyCards(subject, filter);
   const filters = ['전체', '반복 출제', ...practicalStudy[subject.id].map(section => section.topic)];
   const { selectedMaterialId, studyView, openStudyModal, closeStudyModal } = useStudyModal();
-  const { error, pendingMaterialId, isFavorite, toggleFavorite } = useFavorites();
+  const { error, canEdit: canEditFavorites, reload: reloadFavorites, isFavorite, toggleFavorite } = useFavorites();
   const { user, appRole } = useAuth();
   const canManageSummary = hasRequiredRole(appRole, 'pro');
   const summary = useExamSummaryPreferences(canManageSummary ? user?.id : undefined, defaultSummaryOrder, availableSummaryOrder, previousSummaryOrder);
@@ -57,7 +57,7 @@ function SubjectLibrary({ subject }) {
       <div className="study-topic-filters" role="group" aria-label="학습 주제 선택">
         {filters.map(topic => <button type="button" key={topic} aria-pressed={filter === topic} onClick={() => setFilter(topic)}>{topic}</button>)}
       </div>
-      {error && <p className="save-error" role="alert">{error}</p>}
+      {error && <p className="save-error" role="alert">{error} <button type="button" className="row-action" onClick={reloadFavorites}>다시 불러오기</button></p>}
       {canManageSummary && <p className="practice-history-link">세부 학습 카드의 추가 버튼으로 내 목록을 구성하세요. <Link to="/exam-summary">내 실기 요약 보기</Link></p>}
       {canManageSummary && summary.error && <p className="save-error" role="alert">{summary.error} <button type="button" className="row-action" disabled={summary.isSaving} onClick={summary.reload}>다시 불러오기</button></p>}
       {canManageSummary && <p className="exam-summary-save-status" role="status">{summary.isSaving ? '실기 요약에 저장하고 있습니다…' : summary.saved ? '내 실기 요약에 추가했습니다.' : ''}</p>}
@@ -67,7 +67,7 @@ function SubjectLibrary({ subject }) {
           const isAdded = summary.hasLoaded && visibleSummaryKeys.has(key);
           return (
           <article className={`material-card study-library-card${material.studyRole === 'overview' ? ' overview' : ''}${selectedMaterial?.id === material.id ? ' selected' : ''}`} key={material.id}>
-            <span className={`material-number ${subject.color}`}>{String(index + 1).padStart(2, '0')}</span><div><div className="material-card-heading"><span className="material-kind">{material.topic} · {material.roundCount ? '복원 ' + material.roundCount + '개 회차' : '기초 개념'}</span><button type="button" className={`favorite-button${isFavorite(material.id) ? ' active' : ''}`} onClick={() => toggleFavorite({ subjectId: subject.id, materialId: material.id })} disabled={pendingMaterialId === material.id} aria-label={`${material.title} ${isFavorite(material.id) ? '즐겨찾기 해제' : '즐겨찾기 추가'}`} aria-pressed={isFavorite(material.id)}><Star size={17} /></button></div><h2>{material.title}</h2><p>{material.description}</p>{material.detail && <div className="material-card-actions"><button type="button" className={selectedMaterial?.id === material.id && studyView === 'summary' ? 'active' : ''} onClick={() => openStudyModal(material.id, 'summary')} aria-pressed={selectedMaterial?.id === material.id && studyView === 'summary'}>빠른 요약</button><button type="button" className={selectedMaterial?.id === material.id && studyView === 'detail' ? 'active' : ''} onClick={() => openStudyModal(material.id, 'detail')} aria-pressed={selectedMaterial?.id === material.id && studyView === 'detail'}>상세 정리</button></div>}</div>
+            <span className={`material-number ${subject.color}`}>{String(index + 1).padStart(2, '0')}</span><div><div className="material-card-heading"><span className="material-kind">{material.topic} · {material.roundCount ? '복원 ' + material.roundCount + '개 회차' : '기초 개념'}</span><button type="button" className={`favorite-button${isFavorite(material.id) ? ' active' : ''}`} onClick={() => toggleFavorite({ subjectId: subject.id, materialId: material.id })} disabled={!canEditFavorites} aria-label={`${material.title} ${isFavorite(material.id) ? '즐겨찾기 해제' : '즐겨찾기 추가'}`} aria-pressed={isFavorite(material.id)}><Star size={17} /></button></div><h2>{material.title}</h2><p>{material.description}</p>{material.detail && <div className="material-card-actions"><button type="button" className={selectedMaterial?.id === material.id && studyView === 'summary' ? 'active' : ''} onClick={() => openStudyModal(material.id, 'summary')} aria-pressed={selectedMaterial?.id === material.id && studyView === 'summary'}>빠른 요약</button><button type="button" className={selectedMaterial?.id === material.id && studyView === 'detail' ? 'active' : ''} onClick={() => openStudyModal(material.id, 'detail')} aria-pressed={selectedMaterial?.id === material.id && studyView === 'detail'}>상세 정리</button></div>}</div>
             {canManageSummary && summaryCardByKey.has(key) && <button type="button" className={`summary-add-button${isAdded ? ' added' : ''}`} disabled={!summary.canEdit || isAdded} onClick={() => addMaterialToSummary(material)} aria-label={`${material.title} ${isAdded ? '실기 요약에 추가됨' : '실기 요약에 추가'}`}>
               {isAdded ? <CheckCircle2 size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}{isAdded ? '실기 요약에 추가됨' : summary.isLoading ? '요약 목록 확인 중…' : '실기 요약에 추가'}
             </button>}

@@ -16,7 +16,7 @@ export function FixtureIdentity({ children }) {
 }
 export const useAuth = () => useContext(identity);
 const favorites = subjects.map(subject => ({ subject_id: subject.id, material_id: subject.materials.find(m => m.studyRole !== 'overview')?.id }));
-export const useFavorites = () => ({ favorites, isLoading: false, error: '', isReordering: false, isFavorite: id => favorites.some(f => f.material_id === id), toggleFavorite: noop, reorderFavorites: noop });
+export const useFavorites = () => ({ favorites, isLoading: false, hasLoaded: true, canEdit: true, reload: noop, error: '', isReordering: false, isFavorite: id => favorites.some(f => f.material_id === id), toggleFavorite: noop, reorderFavorites: noop });
 const attempts = [...Object.entries(codeQuestions).flatMap(([type, questions]) => questions.slice(0, 3).map((q, i) => ({ id: `${type}-${i}`, practice_type: type, question_id: q.id, is_correct: i % 2 === 0, created_at: '2026-10-20T01:00:00Z' }))), ...practiceQuestions.slice(0, 3).map((q, i) => ({ id: `exam-${i}`, practice_type: 'exam', question_id: q.id, is_correct: false, created_at: '2026-10-20T01:00:00Z' }))];
 const savedAttempts = [];
 export const usePracticeAttempts = () => {
