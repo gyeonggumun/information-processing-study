@@ -85,7 +85,6 @@ html, body { min-width: 0; }
   .admin-user-dates span { font-size: 12px; line-height: 1.6; }
   .admin-pagination { gap: 8px; }
   .admin-pagination button { min-height: 44px; padding-inline: 10px; }
-  .profile-modal-backdrop { padding: 10px; }
   .profile-modal { padding: 22px 16px; }
   .profile-modal h2 { padding-right: 30px; }
   .profile-modal .nickname-input-row { flex-direction: column; align-items: stretch; }

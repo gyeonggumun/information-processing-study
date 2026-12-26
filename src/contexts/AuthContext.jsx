@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { supabase } from '../lib/supabase';
 import { createIdleSessionStore, getIdleSessionId } from '../lib/idleSession';
 import { createSingleSessionStore } from '../lib/singleSession';
@@ -28,6 +28,7 @@ export function AuthProvider({ children }) {
   const [accountStateUserId, setAccountStateUserId] = useState(null);
   const [accountRestorationState, setAccountRestorationState] = useState('idle');
   const [accountRestored, setAccountRestored] = useState(false);
+  const [deletionNotice, setDeletionNotice] = useState(null);
   const [idleLogoutNotice, setIdleLogoutNotice] = useState(() => {
     try { return window.sessionStorage.getItem(IDLE_LOGOUT_NOTICE_KEY) === 'expired'; } catch { return false; }
   });
@@ -68,6 +69,9 @@ export function AuthProvider({ children }) {
   }, []);
   const sessionUserId = session?.user?.id ?? null;
   const idleSessionId = session ? getIdleSessionId(session) : null;
+  const sessionKey = sessionUserId ? `${sessionUserId}:${idleSessionId}` : null;
+  const activeSession = useRef(sessionKey);
+  activeSession.current = sessionKey;
   const expireSingleSession = useCallback((reason) => {
     setSession(null);
     setSingleSessionNotice(reason);
@@ -142,6 +146,7 @@ export function AuthProvider({ children }) {
   };
   useEffect(() => {
     if (!userId) return;
+    setDeletionNotice(null);
     setSingleSessionNotice('');
     try { window.sessionStorage.removeItem(SINGLE_SESSION_NOTICE_KEY); } catch { /* 안내 저장은 선택 사항입니다. */ }
   }, [userId]);
@@ -251,23 +256,39 @@ export function AuthProvider({ children }) {
 
   const checkNicknameAvailability = async (nextNickname) => {
     const { data, error } = await supabase.rpc('check_nickname_availability', { p_nickname: nextNickname });
-    return { available: data === true, error };
+    if (error || typeof data !== 'boolean') return { error: error ?? new Error('Invalid availability result') };
+    return { available: data };
   };
 
   const updateNickname = async (nextNickname) => {
     const { data, error } = await supabase.rpc('save_nickname', { p_nickname: nextNickname });
-    if (!error && typeof data === 'string') {
-      setProfile(current => current?.userId === userId ? { userId, nickname: data } : current);
+    if (error) return { error };
+    if (!userId || activeSession.current !== sessionKey || data !== nextNickname.trim()) {
+      return { error: new Error('Nickname save not confirmed') };
     }
-    return { error };
+    setProfile(current => current?.userId === userId ? { userId, nickname: data } : current);
+    return { error: null };
   };
 
   const deleteAccount = async () => {
     const { data, error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
     if (error) return { error };
-    window.sessionStorage.removeItem(AUTH_RETURN_TO_KEY);
-    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
-    return { error: signOutError, scheduledFor: data?.scheduledFor };
+    if (!userId || activeSession.current !== sessionKey || data?.success !== true
+      || typeof data.scheduledFor !== 'string' || !Number.isFinite(Date.parse(data.scheduledFor))) {
+      return { error: new Error('Deletion schedule not confirmed') };
+    }
+    // 서버의 탈퇴 예약과 세션 종료가 성공한 뒤에도 안내는 프로필 창 밖에 남긴다.
+    const notice = { scheduledFor: data.scheduledFor };
+    setDeletionNotice(notice);
+    setSession(null);
+    try { window.sessionStorage.removeItem(AUTH_RETURN_TO_KEY); } catch { /* 저장소 제한과 무관하게 로그아웃 진행 */ }
+    try {
+      const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+      if (signOutError) throw signOutError;
+    } catch {
+      setDeletionNotice(current => current === notice ? { ...notice, cleanupFailed: true } : current);
+    }
+    return { error: null };
   };
 
   const logout = () => {
@@ -275,7 +296,7 @@ export function AuthProvider({ children }) {
     return supabase.auth.signOut({ scope: 'local' });
   };
 
-  return <AuthContext.Provider value={{ user, nickname: currentNickname, nicknameError, retryNickname, appRole: currentProfile ? appRole : 'user', hasNickname, isLoggedIn: Boolean(user), isLoading, idleSessionStore, idleLogoutNotice, dismissIdleLogoutNotice, singleSessionNotice, dismissSingleSessionNotice, accountRestored, dismissAccountRestored: () => setAccountRestored(false), loginWithGoogle, checkNicknameAvailability, updateNickname, deleteAccount, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, nickname: currentNickname, nicknameError, retryNickname, appRole: currentProfile ? appRole : 'user', hasNickname, isLoggedIn: Boolean(user), isLoading, idleSessionStore, idleLogoutNotice, dismissIdleLogoutNotice, singleSessionNotice, dismissSingleSessionNotice, deletionNotice, dismissDeletionNotice: () => setDeletionNotice(null), accountRestored, dismissAccountRestored: () => setAccountRestored(false), loginWithGoogle, checkNicknameAvailability, updateNickname, deleteAccount, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
