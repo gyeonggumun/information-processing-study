@@ -3,7 +3,7 @@ import NicknameForm from '../components/NicknameForm';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function ProfileSetupPage() {
-  const { isLoading, isLoggedIn, hasNickname, nickname, nicknameError, retryNickname, checkNicknameAvailability, updateNickname } = useAuth();
+  const { user, isLoading, isLoggedIn, hasNickname, nickname, nicknameError, retryNickname, checkNicknameAvailability, updateNickname } = useAuth();
   const navigate = useNavigate();
 
   if (isLoading) return <div className="auth-loading">계정 정보를 불러오고 있습니다.</div>;
@@ -31,7 +31,7 @@ export default function ProfileSetupPage() {
         <p className="eyebrow">ACCOUNT SETUP</p>
         <h1 id="profile-setup-title">사용할 닉네임을 정해주세요.</h1>
         <p>상단 메뉴와 학습 기록에 표시할 이름입니다. 나중에 프로필 메뉴에서 언제든 바꿀 수 있어요.</p>
-        <NicknameForm initialNickname={nickname} onCheckAvailability={checkNicknameAvailability} onSave={handleSave} submitLabel="닉네임 저장하고 시작하기" />
+        <NicknameForm key={user.id} initialNickname={nickname} onCheckAvailability={checkNicknameAvailability} onSave={handleSave} submitLabel="닉네임 저장하고 시작하기" />
       </section>
     </div>
   );

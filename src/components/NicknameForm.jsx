@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export default function NicknameForm({ initialNickname = '', onCheckAvailability, onSave, onCancel, submitLabel = '저장' }) {
   const [nickname, setNickname] = useState(initialNickname);
@@ -7,8 +7,13 @@ export default function NicknameForm({ initialNickname = '', onCheckAvailability
   const [error, setError] = useState('');
   const [isChecking, setIsChecking] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const checkId = useRef(0);
+  const savePending = useRef(false);
 
   useEffect(() => {
+    checkId.current++;
+    setIsChecking(false);
+    setError('');
     setNickname(initialNickname);
     setCheckedNickname('');
     setIsAvailable(null);
@@ -20,6 +25,7 @@ export default function NicknameForm({ initialNickname = '', onCheckAvailability
   };
 
   const handleCheckAvailability = async () => {
+    if (savePending.current || isChecking) return;
     const value = nickname.trim();
     if (!isValidNickname(value)) {
       setError('닉네임은 한글, 영문, 숫자, 밑줄만 사용해 2~12자로 입력해주세요.');
@@ -28,24 +34,27 @@ export default function NicknameForm({ initialNickname = '', onCheckAvailability
       return;
     }
 
+    const request = ++checkId.current;
+    setCheckedNickname('');
+    setIsAvailable(null);
     setError('');
     setIsChecking(true);
     try {
       const { available, error: checkError } = await onCheckAvailability(value);
+      if (request !== checkId.current) return;
       if (checkError) throw checkError;
       setCheckedNickname(value);
       setIsAvailable(available);
-    } catch (checkError) {
-      setCheckedNickname('');
-      setIsAvailable(null);
-      setError(checkError?.message || '중복 확인에 실패했습니다. 다시 시도해주세요.');
+    } catch {
+      if (request === checkId.current) setError('중복 확인에 실패했습니다. 다시 시도해 주세요.');
     } finally {
-      setIsChecking(false);
+      if (request === checkId.current) setIsChecking(false);
     }
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (savePending.current || isChecking) return;
     const value = nickname.trim();
 
     if (!isValidNickname(value)) {
@@ -58,13 +67,19 @@ export default function NicknameForm({ initialNickname = '', onCheckAvailability
     }
 
     setError('');
+    savePending.current = true;
     setIsSaving(true);
     try {
       const result = await onSave(value);
       if (result?.error) throw result.error;
     } catch (saveError) {
-      setError(saveError?.code === '23505' ? '이미 사용 중인 닉네임입니다. 다른 닉네임을 선택해주세요.' : saveError?.message || '닉네임을 저장하지 못했습니다. 잠시 후 다시 시도해주세요.');
+      if (saveError?.code === '23505') {
+        setIsAvailable(false);
+      } else {
+        setError('닉네임을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      }
     } finally {
+      savePending.current = false;
       setIsSaving(false);
     }
   };
@@ -77,7 +92,10 @@ export default function NicknameForm({ initialNickname = '', onCheckAvailability
           id="profile-nickname"
           type="text"
           value={nickname}
+          disabled={isSaving}
           onChange={(event) => {
+            checkId.current++;
+            setIsChecking(false);
             setNickname(event.target.value);
             setCheckedNickname('');
             setIsAvailable(null);

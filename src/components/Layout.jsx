@@ -68,18 +68,23 @@ function ExamMenu({ onNavigate }) {
 }
 
 export default function Layout() {
-  const { user, isLoading, isLoggedIn, hasNickname, nickname, nicknameError, appRole, idleSessionStore, idleLogoutNotice, dismissIdleLogoutNotice, singleSessionNotice, dismissSingleSessionNotice, accountRestored, dismissAccountRestored, logout, checkNicknameAvailability, updateNickname, deleteAccount } = useAuth();
+  const { user, isLoading, isLoggedIn, hasNickname, nickname, nicknameError, appRole, idleSessionStore, idleLogoutNotice, dismissIdleLogoutNotice, singleSessionNotice, dismissSingleSessionNotice, deletionNotice, dismissDeletionNotice, accountRestored, dismissAccountRestored, logout, checkNicknameAvailability, updateNickname, deleteAccount } = useAuth();
   const profileLabel = nickname || (nicknameError ? '계정 메뉴' : '닉네임 설정');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const accountRef = useRef(null);
   const accountButtonRef = useRef(null);
+  const deletionNoticeRef = useRef(null);
   const mobileMenuButtonRef = useRef(null);
   const headerRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
   const closeMobile = () => setMobileOpen(false);
+
+  useEffect(() => {
+    if (!isLoggedIn && deletionNotice) deletionNoticeRef.current?.scrollIntoView({ block: 'center' });
+  }, [deletionNotice, isLoggedIn]);
 
   useLayoutEffect(() => {
     const previousRestoration = window.history.scrollRestoration;
@@ -111,10 +116,10 @@ export default function Layout() {
   }, [mobileOpen]);
 
   useEffect(() => {
-    if (isLoggedIn) return;
+    // 계정이 바뀌면 이전 계정의 입력값과 확인창을 닫는다.
     setAccountMenuOpen(false);
     setProfileModalOpen(false);
-  }, [isLoggedIn]);
+  }, [user?.id]);
 
   useEffect(() => {
     if (isLoading || !isLoggedIn) return;
@@ -203,6 +208,11 @@ export default function Layout() {
       <main className="page-container">
         {idleLogoutNotice && <div className="account-restored-notice idle-logout-notice" role="status"><span>1시간 동안 활동이 없어 자동 로그아웃되었습니다. 계속 학습하려면 다시 로그인해주세요.</span><button type="button" onClick={dismissIdleLogoutNotice} aria-label="자동 로그아웃 안내 닫기"><X size={16} /></button></div>}
         {singleSessionNotice && <div className="account-restored-notice idle-logout-notice" role="status"><span>{singleSessionNotice === 'replaced' ? '다른 기기 또는 브라우저에서 같은 계정으로 로그인하여 현재 접속이 종료되었습니다.' : '접속 상태를 확인하지 못해 로그아웃했습니다. 연결을 확인한 뒤 다시 로그인해주세요.'}</span><button type="button" onClick={dismissSingleSessionNotice} aria-label="접속 종료 안내 닫기"><X size={16} /></button></div>}
+        {!isLoggedIn && deletionNotice && <div ref={deletionNoticeRef} className="account-restored-notice" role="status">
+          <span>회원 탈퇴가 예약됐습니다. {new Date(deletionNotice.scheduledFor).toLocaleString('ko-KR')} 이후 계정과 학습 데이터가 영구 삭제됩니다. 그 전에 같은 Google 계정으로 다시 로그인하면 예약이 취소됩니다.
+            {deletionNotice.cleanupFailed && ' 이 브라우저의 로그아웃 완료 여부는 확인하지 못했습니다.'}</span>
+          <button type="button" onClick={dismissDeletionNotice} aria-label="탈퇴 예약 안내 닫기"><X size={16} /></button>
+        </div>}
         {accountRestored && <div className="account-restored-notice" role="status"><span>탈퇴 예약이 취소되어 기존 계정과 학습 데이터를 정상적으로 이용할 수 있습니다.</span><button type="button" onClick={dismissAccountRestored} aria-label="안내 닫기"><X size={16} /></button></div>}
         <PageErrorBoundary pathname={location.pathname}>
           <Suspense fallback={<div className="auth-loading" role="status">페이지를 불러오는 중입니다.</div>}>
@@ -216,7 +226,7 @@ export default function Layout() {
         <Link to="/privacy" className="footer-inquiry-link">개인정보처리방침</Link>
         <Link to="/terms" className="footer-inquiry-link">이용약관</Link>
       </footer>
-      {isLoggedIn && !isLoading && !nicknameError && profileModalOpen && <ProfileEditModal email={user?.email} nickname={nickname} onCheckAvailability={checkNicknameAvailability} onSave={handleNicknameSave} onDeleteAccount={handleAccountDelete} onClose={() => setProfileModalOpen(false)} />}
+      {isLoggedIn && !isLoading && !nicknameError && profileModalOpen && <ProfileEditModal key={user.id} email={user?.email} nickname={nickname} onCheckAvailability={checkNicknameAvailability} onSave={handleNicknameSave} onDeleteAccount={handleAccountDelete} onClose={() => setProfileModalOpen(false)} />}
     </div>
   );
 }
