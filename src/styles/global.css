@@ -640,7 +640,7 @@ a { color: inherit; }
 .admin-user-row .danger-button { gap: 5px; min-height: 34px; }
 .admin-user-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .admin-reset-button { min-height: 34px; gap: 5px; font-size: 11px; }
-.admin-practice-reset-dialog::backdrop { background: rgba(21, 36, 57, .54); }
+dialog.admin-delete-dialog::backdrop { background: rgba(21, 36, 57, .54); }
 .admin-empty { margin: 25px 0; color: var(--muted); text-align: center; font-size: 13px; }
 .admin-pagination { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 20px; }
 .admin-pagination button { display: inline-flex; justify-content: center; align-items: center; gap: 5px; min-height: 40px; padding: 0 14px; color: var(--blue); background: #f3f8ff; border: 1px solid #d5e6ff; border-radius: 7px; font-size: 12px; font-weight: 800; }
