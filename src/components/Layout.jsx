@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { BookOpen, BookOpenCheck, ChevronDown, Code2, FileText, History, Home, ListChecks, Menu, MessageSquare, BarChart3, LogIn, LogOut, Pencil, ShieldCheck, Star, UserRound, X } from 'lucide-react';
 import { subjectLinks } from '../data/subjectCatalog';
 import { AUTH_RETURN_TO_KEY, useAuth } from '../contexts/AuthContext';
+import { consumeAuthHint, getOAuthFailure } from '../lib/authNavigation';
 import ProfileEditModal from './ProfileEditModal';
 import IdleSessionCountdown from './IdleSessionCountdown';
 import PageErrorBoundary from './PageErrorBoundary';
@@ -73,6 +74,9 @@ export default function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [logoutPending, setLogoutPending] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+  const logoutRequest = useRef(0);
   const accountRef = useRef(null);
   const accountButtonRef = useRef(null);
   const deletionNoticeRef = useRef(null);
@@ -119,14 +123,31 @@ export default function Layout() {
     // 계정이 바뀌면 이전 계정의 입력값과 확인창을 닫는다.
     setAccountMenuOpen(false);
     setProfileModalOpen(false);
+    if (user?.id) {
+      logoutRequest.current++;
+      setLogoutPending(false);
+    }
+    setLogoutFailed(false);
   }, [user?.id]);
 
+  // 직접 로그아웃할 때는 보호 경로의 로그인 이동보다 홈 이동을 먼저 처리한다.
   useEffect(() => {
-    if (isLoading || !isLoggedIn) return;
+    if (!logoutPending || isLoggedIn) return;
+    if (location.pathname === '/' && !location.search && !location.hash) setLogoutPending(false);
+    else navigate('/', { replace: true });
+  }, [logoutPending, isLoggedIn, location.pathname, location.search, location.hash, navigate]);
 
-    const pendingReturn = window.sessionStorage.getItem(AUTH_RETURN_TO_KEY);
+  useEffect(() => {
+    if (isLoading) return;
+    const oauthFailure = getOAuthFailure(location);
+    if (oauthFailure) {
+      consumeAuthHint(AUTH_RETURN_TO_KEY);
+      navigate(isLoggedIn ? '/' : '/login', { replace: true, state: { oauthFailure } });
+      return;
+    }
+    if (!isLoggedIn) return;
+    const pendingReturn = consumeAuthHint(AUTH_RETURN_TO_KEY);
     if (pendingReturn) {
-      window.sessionStorage.removeItem(AUTH_RETURN_TO_KEY);
       navigate(hasNickname ? '/' : '/profile/setup', { replace: true });
       return;
     }
@@ -164,10 +185,21 @@ export default function Layout() {
   const handleAccountDelete = () => deleteAccount();
 
   const handleLogout = async () => {
+    if (logoutPending) return;
+    const request = ++logoutRequest.current;
+    setLogoutPending(true);
+    setLogoutFailed(false);
     setAccountMenuOpen(false);
     closeMobile();
-    await logout();
-    navigate('/', { replace: true });
+    try {
+      const result = await logout();
+      if (result?.error) throw result.error;
+    } catch {
+      if (logoutRequest.current === request) {
+        setLogoutPending(false);
+        setLogoutFailed(true);
+      }
+    }
   };
 
   return (
@@ -200,12 +232,14 @@ export default function Layout() {
               <Link to="/favorites" role="menuitem" onClick={() => { setAccountMenuOpen(false); closeMobile(); }}><Star size={15} /> 즐겨찾기</Link>
               <Link to="/practice-history" role="menuitem" onClick={() => { setAccountMenuOpen(false); closeMobile(); }}><History size={15} /> 풀이 기록</Link>
               <Link to="/inquiries" role="menuitem" onClick={() => { setAccountMenuOpen(false); closeMobile(); }}><MessageSquare size={15} /> 문의하기</Link>
-              <button type="button" role="menuitem" onClick={handleLogout}><LogOut size={15} /> 로그아웃</button>
+              <button type="button" role="menuitem" disabled={logoutPending} onClick={handleLogout}><LogOut size={15} /> 로그아웃</button>
             </div>}
           </div> : <Link to="/login" className="header-auth-button" onClick={closeMobile}><LogIn size={15} /> 로그인</Link>}</div>
         </div>
       </header>
       <main className="page-container">
+        {logoutPending && <p className="notice-panel" role="status">로그아웃하고 있습니다.</p>}
+        {logoutFailed && isLoggedIn && <p className="save-error" role="alert">로그아웃하지 못했습니다. 연결 상태를 확인한 후 다시 시도해 주세요. <button type="button" className="row-action" onClick={handleLogout}>로그아웃 다시 시도</button></p>}
         {idleLogoutNotice && <div className="account-restored-notice idle-logout-notice" role="status"><span>1시간 동안 활동이 없어 자동 로그아웃되었습니다. 계속 학습하려면 다시 로그인해주세요.</span><button type="button" onClick={dismissIdleLogoutNotice} aria-label="자동 로그아웃 안내 닫기"><X size={16} /></button></div>}
         {singleSessionNotice && <div className="account-restored-notice idle-logout-notice" role="status"><span>{singleSessionNotice === 'replaced' ? '다른 기기 또는 브라우저에서 같은 계정으로 로그인하여 현재 접속이 종료되었습니다.' : '접속 상태를 확인하지 못해 로그아웃했습니다. 연결을 확인한 뒤 다시 로그인해주세요.'}</span><button type="button" onClick={dismissSingleSessionNotice} aria-label="접속 종료 안내 닫기"><X size={16} /></button></div>}
         {!isLoggedIn && deletionNotice && <div ref={deletionNoticeRef} className="account-restored-notice" role="status">
@@ -216,7 +250,7 @@ export default function Layout() {
         {accountRestored && <div className="account-restored-notice" role="status"><span>탈퇴 예약이 취소되어 기존 계정과 학습 데이터를 정상적으로 이용할 수 있습니다.</span><button type="button" onClick={dismissAccountRestored} aria-label="안내 닫기"><X size={16} /></button></div>}
         <PageErrorBoundary pathname={location.pathname}>
           <Suspense fallback={<div className="auth-loading" role="status">페이지를 불러오는 중입니다.</div>}>
-            <Outlet />
+            {(!logoutPending || isLoggedIn) && <Outlet />}
           </Suspense>
         </PageErrorBoundary>
       </main>
