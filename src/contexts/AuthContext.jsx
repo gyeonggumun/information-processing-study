@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { createIdleSessionStore, getIdleSessionId } from '../lib/idleSession';
 import { createSingleSessionStore } from '../lib/singleSession';
 import { normalizeAppRole } from '../lib/appRoles';
+import { consumeAuthHint, setAuthHint } from '../lib/authNavigation';
 
 const AuthContext = createContext(null);
 export const AUTH_RETURN_TO_KEY = 'study:auth-return-to';
@@ -39,11 +40,14 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let isMounted = true;
     let hasAuthEvent = false;
-    supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
+    const finishInitialSession = currentSession => {
       if (!isMounted || hasAuthEvent) return;
       setSession(currentSession);
       setIsAuthLoading(false);
-    });
+    };
+    supabase.auth.getSession()
+      .then(({ data, error }) => finishInitialSession(error ? null : data?.session ?? null))
+      .catch(() => finishInitialSession(null));
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       hasAuthEvent = true;
@@ -171,6 +175,20 @@ export function AuthProvider({ children }) {
     return () => { isMounted = false; };
   }, [userId, nicknameRequest]);
 
+  const endUnavailableSession = useCallback(async reason => {
+    if (!sessionKey || activeSession.current !== sessionKey) return;
+    setAuthHint(ACCOUNT_DELETION_NOTICE_KEY, reason);
+    consumeAuthHint(AUTH_RETURN_TO_KEY);
+    setSession(null);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: reason === 'expired' ? 'global' : 'local' });
+      if (!error) return;
+    } catch { /* 계정 만료 시 아래에서 로컬 종료를 다시 시도한다. */ }
+    if (reason === 'expired' && (!activeSession.current || activeSession.current === sessionKey)) {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    }
+  }, [sessionKey]);
+
   useEffect(() => {
     let isMounted = true;
     if (!userId) {
@@ -190,9 +208,7 @@ export function AuthProvider({ children }) {
         if (data === 'expired' || data === 'inactive-expired') {
           setAccountStateUserId(userId);
           setAccountRestorationState('expired');
-          window.sessionStorage.setItem(ACCOUNT_DELETION_NOTICE_KEY, data);
-          const { error: signOutError } = await supabase.auth.signOut({ scope: 'global' });
-          if (signOutError) await supabase.auth.signOut({ scope: 'local' });
+          await endUnavailableSession(data);
           return;
         }
 
@@ -201,14 +217,13 @@ export function AuthProvider({ children }) {
         if (data === 'restored') setAccountRestored(true);
       } catch {
         if (!isMounted) return;
-        window.sessionStorage.setItem(ACCOUNT_DELETION_NOTICE_KEY, 'check-failed');
-        await supabase.auth.signOut({ scope: 'local' });
+        await endUnavailableSession('check-failed');
       }
     };
 
     restoreAccount();
     return () => { isMounted = false; };
-  }, [userId]);
+  }, [userId, endUnavailableSession]);
 
   useEffect(() => {
     if (!userId || isAccountStateLoading) return undefined;
@@ -220,14 +235,14 @@ export function AuthProvider({ children }) {
       if (document.visibilityState !== 'visible' || pending || Date.now() - lastAttempt < 60 * 60 * 1000) return;
       lastAttempt = Date.now();
       pending = true;
-      const { data, error } = await supabase.rpc('touch_account_activity');
-      pending = false;
-      if (!isMounted) return;
-      if (error) {
-        lastAttempt = Date.now() - 59 * 60 * 1000; // Retry after one minute.
-      } else if (data === false) {
-        window.sessionStorage.setItem(ACCOUNT_DELETION_NOTICE_KEY, 'inactive-expired');
-        await supabase.auth.signOut({ scope: 'local' });
+      try {
+        const { data, error } = await supabase.rpc('touch_account_activity');
+        if (error) throw error;
+        if (isMounted && data === false) await endUnavailableSession('inactive-expired');
+      } catch {
+        lastAttempt = Date.now() - 59 * 60 * 1000;
+      } finally {
+        pending = false;
       }
     };
 
@@ -242,16 +257,21 @@ export function AuthProvider({ children }) {
       document.removeEventListener('keydown', recordActivity);
       window.removeEventListener('focus', recordActivity);
     };
-  }, [userId, isAccountStateLoading]);
+  }, [userId, isAccountStateLoading, endUnavailableSession]);
 
   const loginWithGoogle = async () => {
-    window.sessionStorage.setItem(AUTH_RETURN_TO_KEY, '/');
-    const result = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin },
-    });
-    if (result.error) window.sessionStorage.removeItem(AUTH_RETURN_TO_KEY);
-    return result;
+    setAuthHint(AUTH_RETURN_TO_KEY, '/');
+    try {
+      const result = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin },
+      });
+      if (result.error || !result.data?.url) throw new Error('Google redirect unavailable');
+      return result;
+    } catch (error) {
+      consumeAuthHint(AUTH_RETURN_TO_KEY);
+      return { error };
+    }
   };
 
   const checkNicknameAvailability = async (nextNickname) => {
@@ -291,9 +311,11 @@ export function AuthProvider({ children }) {
     return { error: null };
   };
 
-  const logout = () => {
-    window.sessionStorage.removeItem(AUTH_RETURN_TO_KEY);
-    return supabase.auth.signOut({ scope: 'local' });
+  const logout = async () => {
+    consumeAuthHint(AUTH_RETURN_TO_KEY);
+    const result = await supabase.auth.signOut({ scope: 'local' });
+    if (!result.error && activeSession.current === sessionKey) setSession(null);
+    return result;
   };
 
   return <AuthContext.Provider value={{ user, nickname: currentNickname, nicknameError, retryNickname, appRole: currentProfile ? appRole : 'user', hasNickname, isLoggedIn: Boolean(user), isLoading, idleSessionStore, idleLogoutNotice, dismissIdleLogoutNotice, singleSessionNotice, dismissSingleSessionNotice, deletionNotice, dismissDeletionNotice: () => setDeletionNotice(null), accountRestored, dismissAccountRestored: () => setAccountRestored(false), loginWithGoogle, checkNicknameAvailability, updateNickname, deleteAccount, logout }}>{children}</AuthContext.Provider>;
