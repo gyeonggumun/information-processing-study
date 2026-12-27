@@ -9,14 +9,15 @@ import { getCodeSolutionGuide } from '../lib/codeSolutionGuides';
 import SolutionReadingGuide from './SolutionReadingGuide';
 import ReadingText from './ReadingText';
 import { savePracticeAttempt } from '../lib/practiceHistory';
+import { usePracticeAnswer } from '../hooks/usePracticeDraft';
 
-export default function CodePracticePanel({ question, onClose, onNext, onAttemptSaved, reviewAttempt, closeLabel = '난이도 다시 선택', nextLabel = '같은 난이도 랜덤 문제' }) {
+export default function CodePracticePanel({ question, draft, onClose, onNext, onAttemptSaved, reviewAttempt, closeLabel = '난이도 다시 선택', nextLabel = '같은 난이도 랜덤 문제' }) {
   const { user } = useAuth();
   const panelRef = useRef(null);
   const headingRef = useRef(null);
   const pendingRef = useRef(false);
   const attemptIdRef = useRef(null);
-  const [answer, setAnswer] = useState('');
+  const [answer, setAnswer, resumed] = usePracticeAnswer(draft, question.id);
   const [submitted, setSubmitted] = useState(Boolean(reviewAttempt));
   const [saveStatus, setSaveStatus] = useState('idle');
   const correct = reviewAttempt ? reviewAttempt.is_correct : submitted && isCodeOutputCorrect(answer, question.answerText);
@@ -41,6 +42,7 @@ export default function CodePracticePanel({ question, onClose, onNext, onAttempt
         id: attemptIdRef.current, user_id: user.id, practice_type: question.language,
         question_id: question.id, is_correct: isCodeOutputCorrect(answer, question.answerText),
       });
+      draft?.discard(question.id);
       setSaveStatus('saved');
       onAttemptSaved?.(saved);
     } catch {
@@ -64,6 +66,7 @@ export default function CodePracticePanel({ question, onClose, onNext, onAttempt
     <form onSubmit={submit}>
       {!reviewAttempt && <div className={`written-answer-box${submitted ? correct ? ' correct' : ' wrong' : ''}`}>
         <label htmlFor="code-output-answer">예상 출력 결과</label>
+        {resumed && !submitted && <small role="status">작성 중이던 답안을 불러왔습니다.</small>}
         <textarea id="code-output-answer" value={answer} onChange={(event) => setAnswer(event.target.value)} disabled={submitted} rows={3} spellCheck={false} autoComplete="off" placeholder="출력되는 값들을 순서대로 입력하세요" />
         <small>공백·줄바꿈의 양은 무시합니다. 값의 순서, 문자 대소문자와 기호는 일치해야 합니다. 코드는 {question.language === 'C' ? 'C11' : question.language === 'Java' ? 'Java 11' : 'Python 3'} 기준이며 직접 실행하는 기능은 아닙니다.</small>
       </div>}
