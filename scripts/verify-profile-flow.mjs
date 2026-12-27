@@ -153,12 +153,18 @@ try {
   await page.locator('.profile-delete-error').waitFor();
   assert.equal(await page.evaluate(() => logouts),0);
   const delayed = await schedule();
+  const seedDraft = id => page.evaluate(id => sessionStorage.setItem('study:practice-draft:v1', JSON.stringify({
+    owner: id + ':legacy', entry: 'default', scope: 'exam', questionId: 'mock', answer: '작성 중',
+  })), id);
+  const hasDraft = () => page.evaluate(() => sessionStorage.getItem('study:practice-draft:v1') !== null);
+  await seedDraft('first');
   await page.evaluate(() => { window.savedName='다른회원'; login('second'); });
   await page.getByText('다른회원',{exact:true}).waitFor();
   const data = {success:true, scheduledFor:'2030-01-15T12:00:00Z'};
   delayed.resolve({data});
   await openProfile();
   assert.equal(await page.inputValue('#profile-email'),'second@example.invalid');
+  assert.equal(await hasDraft(), false);
   await button('회원 탈퇴').click();
   (await schedule()).resolve({data});
   await page.getByText(/회원 탈퇴가 예약됐습니다.*2030/).waitFor();
@@ -200,11 +206,13 @@ try {
   assert.deepEqual(await page.evaluate(() => oauthOptions),{provider:'google',options:{redirectTo:'http://localhost'}});
   await page.evaluate(() => { window.savedName='테스트회원'; login('third'); });
   await page.waitForFunction(() => route.pathname === '/' && document.querySelector('.profile-trigger'));
+  await seedDraft('third');
   await page.evaluate(() => { window.failLogout='response'; visit('/study'); });
   await page.locator('.profile-trigger').click();
   await page.getByRole('menuitem',{name:'로그아웃'}).click();
   const retry = button('로그아웃 다시 시도');
   await retry.waitFor();
+  assert.equal(await hasDraft(), true);
   assert.equal(await page.evaluate(() => route.pathname),'/study');
   await page.evaluate(() => { window.failLogout=true; });
   await retry.click();
@@ -214,6 +222,7 @@ try {
   await page.waitForFunction(() => !document.querySelector('.profile-trigger'));
   await page.waitForFunction(() => route.pathname === '/' && !document.querySelector('.login-page'));
   assert.equal(await page.evaluate(() => logouts),3);
+  assert.equal(await hasDraft(), false);
   await page.evaluate(() => {
     window.failRestore=true;
     window.failLogout=true;
