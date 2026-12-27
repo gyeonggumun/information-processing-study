@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { matchesWrittenAnswer } from '../lib/writtenAnswer';
 import { savePracticeAttempt } from '../lib/practiceHistory';
+import { usePracticeAnswer } from '../hooks/usePracticeDraft';
 import RestoredExamPanel from './RestoredExamPanel';
 import ReadingText, { AnswerConceptNotes } from './ReadingText';
 
@@ -11,13 +12,13 @@ export default function ExamRetryPanel(props) {
   return props.question.restored || props.question.similar ? <RestoredExamPanel isRetry closeLabel="오답 목록으로" nextLabel="오답 목록으로 돌아가기" {...props} /> : <WrittenExamPanel {...props} />;
 }
 
-function WrittenExamPanel({ question, onClose, onNext = onClose, onAttemptSaved, reviewAttempt, closeLabel = '오답 목록으로', nextLabel = '오답 목록으로 돌아가기', isRetry = true }) {
+function WrittenExamPanel({ question, draft, onClose, onNext = onClose, onAttemptSaved, reviewAttempt, closeLabel = '오답 목록으로', nextLabel = '오답 목록으로 돌아가기', isRetry = true }) {
   const { user } = useAuth();
   const panelRef = useRef(null);
   const headingRef = useRef(null);
   const pendingRef = useRef(false);
   const attemptIdRef = useRef(null);
-  const [answer, setAnswer] = useState('');
+  const [answer, setAnswer, resumed] = usePracticeAnswer(draft, question.id);
   const [submitted, setSubmitted] = useState(Boolean(reviewAttempt));
   const [saveStatus, setSaveStatus] = useState('idle');
   const correct = reviewAttempt ? reviewAttempt.is_correct : submitted && matchesWrittenAnswer(question, answer);
@@ -41,6 +42,7 @@ function WrittenExamPanel({ question, onClose, onNext = onClose, onAttemptSaved,
         id: attemptIdRef.current, user_id: user.id, practice_type: 'exam',
         question_id: question.id, is_correct: matchesWrittenAnswer(question, answer),
       });
+      draft?.discard(question.id);
       setSaveStatus('saved');
       onAttemptSaved?.(saved);
     } catch {
@@ -63,6 +65,7 @@ function WrittenExamPanel({ question, onClose, onNext = onClose, onAttemptSaved,
     <form onSubmit={submit}>
       {!reviewAttempt && <div className={`written-answer-box${submitted ? correct ? ' correct' : ' wrong' : ''}`}>
         <label htmlFor="wrong-exam-answer">답안 입력</label>
+        {resumed && !submitted && <small role="status">작성 중이던 답안을 불러왔습니다.</small>}
         <input id="wrong-exam-answer" value={answer} onChange={(event) => setAnswer(event.target.value)} disabled={submitted} autoComplete="off" placeholder="답안을 입력하세요" />
         <small>공백과 영문 대소문자는 채점에 영향을 주지 않습니다.</small>
       </div>}

@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { getCodeProblemTitle, isCodeOutputCorrect } from '../lib/codePractice';
 import { savePracticeAttempt } from '../lib/practiceHistory';
+import { usePracticeAnswer } from '../hooks/usePracticeDraft';
 import { getSqlSolutionGuide } from '../lib/sqlSolutionGuide';
 import SolutionReadingGuide from './SolutionReadingGuide';
 import ReadingText from './ReadingText';
@@ -16,13 +17,13 @@ function isSqlAnswerCorrect(answer, question) {
   return normalize(answer) === normalize(question.answerText);
 }
 
-export default function SqlPracticePanel({ question, onClose, onNext, onAttemptSaved, reviewAttempt, closeLabel = '난이도 다시 선택', nextLabel = '같은 난이도 랜덤 문제' }) {
+export default function SqlPracticePanel({ question, draft, onClose, onNext, onAttemptSaved, reviewAttempt, closeLabel = '난이도 다시 선택', nextLabel = '같은 난이도 랜덤 문제' }) {
   const { user } = useAuth();
   const panelRef = useRef(null);
   const headingRef = useRef(null);
   const pendingRef = useRef(false);
   const attemptIdRef = useRef(null);
-  const [answer, setAnswer] = useState('');
+  const [answer, setAnswer, resumed] = usePracticeAnswer(draft, question.id);
   const [submitted, setSubmitted] = useState(Boolean(reviewAttempt));
   const [saveStatus, setSaveStatus] = useState('idle');
   const correct = reviewAttempt ? reviewAttempt.is_correct : submitted && isSqlAnswerCorrect(answer, question);
@@ -46,6 +47,7 @@ export default function SqlPracticePanel({ question, onClose, onNext, onAttemptS
         id: attemptIdRef.current, user_id: user.id, practice_type: 'SQL',
         question_id: question.id, is_correct: isSqlAnswerCorrect(answer, question),
       });
+      draft?.discard(question.id);
       setSaveStatus('saved');
       onAttemptSaved?.(saved);
     } catch {
@@ -72,6 +74,7 @@ export default function SqlPracticePanel({ question, onClose, onNext, onAttemptS
     <form onSubmit={submit}>
       {!reviewAttempt && <div className={`written-answer-box${submitted ? correct ? ' correct' : ' wrong' : ''}`}>
         <label htmlFor="sql-answer">{question.answerMode === 'blanks' ? '빈칸 정답' : '조회 결과'}</label>
+        {resumed && !submitted && <small role="status">작성 중이던 답안을 불러왔습니다.</small>}
         <textarea id="sql-answer" value={answer} onChange={(event) => setAnswer(event.target.value)} disabled={submitted} rows={3} spellCheck={false} autoComplete="off" placeholder={question.answerMode === 'blanks' ? '여러 빈칸은 쉼표로 구분해 입력하세요' : '결과 행을 순서대로 입력하세요'} />
         <small>{question.answerMode === 'blanks' ? 'SQL 키워드는 대소문자를 구분하지 않습니다. 여러 빈칸은 쉼표로 구분하세요.' : '공백·줄바꿈의 양은 무시하지만 값의 순서와 문자는 일치해야 합니다.'} 쿼리는 직접 실행되지 않습니다.</small>
       </div>}

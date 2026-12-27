@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { hasRequiredRole } from '../lib/appRoles';
 import { supabase } from '../lib/supabase';
 import { savePracticeAttempt } from '../lib/practiceHistory';
+import { usePracticeAnswer } from '../hooks/usePracticeDraft';
 import { getRestoredProblemBlocks, getRestoredProblemNote } from '../lib/restoredProblemPresentation';
 import '../styles/restored-exams.css';
 import ReadingText, { AnswerConceptNotes } from './ReadingText';
@@ -25,13 +26,13 @@ export default function RestoredExamPanel(props) {
   return <RestoredQuestion {...props} />;
 }
 
-function RestoredQuestion({ question, onClose, onNext = onClose, onAttemptSaved, reviewAttempt, closeLabel = '목록으로', nextLabel = '다음 문제', isRetry = false }) {
+function RestoredQuestion({ question, draft, onClose, onNext = onClose, onAttemptSaved, reviewAttempt, closeLabel = '목록으로', nextLabel = '다음 문제', isRetry = false }) {
   const { user, appRole } = useAuth();
   const inputId = useId();
   const heading = useRef(null);
   const pending = useRef(false);
   const attempt = useRef(null);
-  const [answer, setAnswer] = useState('');
+  const [answer, setAnswer, resumed] = usePracticeAnswer(draft, question.id);
   const [revealed, setRevealed] = useState(Boolean(reviewAttempt));
   const [saveStatus, setSaveStatus] = useState('idle');
   const [result, setResult] = useState(reviewAttempt?.is_correct ?? null);
@@ -50,6 +51,7 @@ function RestoredQuestion({ question, onClose, onNext = onClose, onAttemptSaved,
     try {
       if (!user || attempt.current.user_id !== user.id) throw new Error('인증 상태 변경');
       const saved = await savePracticeAttempt(supabase, attempt.current);
+      draft?.discard(question.id);
       setSaveStatus('saved');
       onAttemptSaved?.(saved);
     } catch {
@@ -68,7 +70,7 @@ function RestoredQuestion({ question, onClose, onNext = onClose, onAttemptSaved,
     {problemNote && <p className="restored-correction"><b>문제 조건</b> {problemNote}</p>}
     <RestoredBlocks blocks={getRestoredProblemBlocks(question)} lineNumbers={question.id === 'past-2023-3-q13'} />
     {!reviewAttempt && <form onSubmit={(event) => { event.preventDefault(); if (answer.trim()) setRevealed(true); }}>
-      <div className="written-answer-box"><label htmlFor={inputId}>내 답안</label><textarea id={inputId} rows={5} value={answer} onChange={(event) => setAnswer(event.target.value)} disabled={revealed} autoComplete="off" spellCheck={false} placeholder="복수 답은 번호별로, 코드 출력은 출력 순서대로 작성하세요." /><small>SQL·표·복수 정답의 다양한 표현을 고려한 자기채점 방식입니다. 공식 채점 결과가 아닙니다.</small></div>
+      <div className="written-answer-box"><label htmlFor={inputId}>내 답안</label>{resumed && !revealed && <small role="status">작성 중이던 답안을 불러왔습니다.</small>}<textarea id={inputId} rows={5} value={answer} onChange={(event) => setAnswer(event.target.value)} disabled={revealed} autoComplete="off" spellCheck={false} placeholder="복수 답은 번호별로, 코드 출력은 출력 순서대로 작성하세요." /><small>SQL·표·복수 정답의 다양한 표현을 고려한 자기채점 방식입니다. 공식 채점 결과가 아닙니다.</small></div>
       {!revealed && <button type="submit" className="primary-button" disabled={!answer.trim()}>정답·해설 확인 <ArrowRight size={15} /></button>}
     </form>}
     {revealed && <div className="restored-solution" aria-live="polite">

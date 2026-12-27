@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { supabase } from '../lib/supabase';
 import { createIdleSessionStore, getIdleSessionId } from '../lib/idleSession';
+import { clearOtherSessionDraft } from '../lib/practiceDraft';
 import { createSingleSessionStore } from '../lib/singleSession';
 import { normalizeAppRole } from '../lib/appRoles';
 import { consumeAuthHint, setAuthHint } from '../lib/authNavigation';
@@ -74,6 +75,9 @@ export function AuthProvider({ children }) {
   const sessionUserId = session?.user?.id ?? null;
   const idleSessionId = session ? getIdleSessionId(session) : null;
   const sessionKey = sessionUserId ? `${sessionUserId}:${idleSessionId}` : null;
+  useEffect(() => {
+    if (!isAuthLoading) clearOtherSessionDraft(sessionKey);
+  }, [isAuthLoading, sessionKey]);
   const activeSession = useRef(sessionKey);
   activeSession.current = sessionKey;
   const expireSingleSession = useCallback((reason) => {
@@ -318,7 +322,7 @@ export function AuthProvider({ children }) {
     return result;
   };
 
-  return <AuthContext.Provider value={{ user, nickname: currentNickname, nicknameError, retryNickname, appRole: currentProfile ? appRole : 'user', hasNickname, isLoggedIn: Boolean(user), isLoading, idleSessionStore, idleLogoutNotice, dismissIdleLogoutNotice, singleSessionNotice, dismissSingleSessionNotice, deletionNotice, dismissDeletionNotice: () => setDeletionNotice(null), accountRestored, dismissAccountRestored: () => setAccountRestored(false), loginWithGoogle, checkNicknameAvailability, updateNickname, deleteAccount, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, practiceSessionKey: sessionKey, nickname: currentNickname, nicknameError, retryNickname, appRole: currentProfile ? appRole : 'user', hasNickname, isLoggedIn: Boolean(user), isLoading, idleSessionStore, idleLogoutNotice, dismissIdleLogoutNotice, singleSessionNotice, dismissSingleSessionNotice, deletionNotice, dismissDeletionNotice: () => setDeletionNotice(null), accountRestored, dismissAccountRestored: () => setAccountRestored(false), loginWithGoogle, checkNicknameAvailability, updateNickname, deleteAccount, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
