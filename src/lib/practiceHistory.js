@@ -1,6 +1,7 @@
 export const PRACTICE_CHANGED_EVENT = 'study:practice-attempt-saved';
 export const PRACTICE_STORAGE_KEY = 'study:practice-updated:v1';
 const ATTEMPT_COLUMNS = 'id, user_id, practice_type, question_id, is_correct, created_at';
+const pendingSaves = new Map();
 
 export const practiceKey = (type, questionId) => `${type}:${questionId}`;
 
@@ -61,25 +62,58 @@ export function summarizePracticeStatistics(attempts) {
 }
 
 export async function loadPracticeAttempts(client, userId, signal) {
+  // 제출 직후 다른 화면으로 이동해도 같은 계정의 저장보다 조회가 앞서지 않게 한다.
+  const pending = pendingSaves.get(userId);
+  if (pending) {
+    // 응답 유실로 저장이 실패한 경우에도 서버에 반영된 기록을 다시 확인한다.
+    await Promise.allSettled(pending);
+    signal?.throwIfAborted();
+  }
   const all = [];
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await client.from('practice_attempts').select(ATTEMPT_COLUMNS)
       .eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false })
       .range(offset, offset + 499).abortSignal(signal);
     if (error) throw error;
-    all.push(...(data ?? []));
-    if (!data || data.length < 500) return mergeAttempts(all);
+    if (!Array.isArray(data) || data.some(row => !isAttempt(row, userId))) {
+      throw new Error('풀이 기록을 확인할 수 없습니다.');
+    }
+    all.push(...data);
+    if (data.length < 500) return mergeAttempts(all);
   }
 }
 
+function isAttempt(row, userId) {
+  return row && row.user_id === userId && typeof row.id === 'string' && row.id.length > 0
+    && typeof row.practice_type === 'string' && typeof row.question_id === 'string'
+    && typeof row.is_correct === 'boolean' && typeof row.created_at === 'string' && Number.isFinite(Date.parse(row.created_at));
+}
+
 export async function savePracticeAttempt(client, attempt) {
+  const pending = pendingSaves.get(attempt.user_id) ?? new Set();
+  const write = insertAttempt(client, attempt);
+  pending.add(write);
+  pendingSaves.set(attempt.user_id, pending);
+  try {
+    return await write;
+  } finally {
+    pending.delete(write);
+    if (!pending.size) pendingSaves.delete(attempt.user_id);
+  }
+}
+
+async function insertAttempt(client, attempt) {
   let result = await client.from('practice_attempts').insert(attempt).select(ATTEMPT_COLUMNS).single();
   // 저장 응답만 유실된 재시도는 본인의 동일 UUID 기록을 확인합니다.
   if (result.error?.code === '23505') {
     result = await client.from('practice_attempts').select(ATTEMPT_COLUMNS).eq('user_id', attempt.user_id).eq('id', attempt.id).single();
   }
   if (result.error) throw result.error;
-  if (!result.data) throw new Error('풀이 기록 저장 결과가 없습니다.');
+  if (!isAttempt(result.data, attempt.user_id) || result.data.id !== attempt.id
+    || result.data.practice_type !== attempt.practice_type || result.data.question_id !== attempt.question_id
+    || result.data.is_correct !== attempt.is_correct) {
+    throw new Error('제출한 문제와 저장 결과가 일치하지 않습니다.');
+  }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(PRACTICE_CHANGED_EVENT, { detail: result.data }));
     try { window.localStorage.setItem(PRACTICE_STORAGE_KEY, crypto.randomUUID()); } catch { /* 탭 간 알림 실패는 저장 결과에 영향을 주지 않습니다. */ }
