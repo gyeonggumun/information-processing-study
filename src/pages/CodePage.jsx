@@ -5,6 +5,7 @@ import { codeQuestions } from '../data/studyData';
 import CodePracticePanel from '../components/CodePracticePanel';
 import SqlPracticePanel from '../components/SqlPracticePanel';
 import { usePracticeAttempts } from '../hooks/usePracticeAttempts';
+import PracticeSession from '../components/PracticeSession';
 import { getUnseenQuestions } from '../lib/practiceHistory';
 
 const levelDescriptions = {
@@ -46,7 +47,7 @@ function CodePractice() {
   const selected = Object.hasOwn(codeQuestions, language) ? language : 'C';
   const [activeQuestion, setActiveQuestion] = useState(null);
   const [completedLevel, setCompletedLevel] = useState(null);
-  const { completedKeys, isLoading, error, refresh } = usePracticeAttempts();
+  const { completedKeys, isLoading, isFetching, error, refresh } = usePracticeAttempts();
   const ready = Object.hasOwn(codeQuestions, selected);
 
   const openRandomQuestion = (level, excludeId) => {
@@ -62,18 +63,18 @@ function CodePractice() {
       <nav className="language-tabs" aria-label="코드·쿼리 유형">{Object.keys(codeQuestions).map((item) => <button type="button" aria-pressed={selected === item} className={selected === item ? 'active' : ''} key={item} onClick={() => { setActiveQuestion(null); setCompletedLevel(null); navigate(`/code/${item}`); }}>{item}</button>)}</nav>
       <div className="code-intro panel"><div><span className="code-language large">{selected}</span><div><h2>{selected} {selected === 'SQL' ? '쿼리' : '코드'} 기출 유형 문제</h2><p>{ready ? '난이도를 선택하면 해당 난이도의 문제가 무작위로 나옵니다.' : '실제 연습 문제를 준비 중입니다.'}</p></div></div></div>
       <p className="practice-history-link"><Link to="/practice-history">풀었던 문제와 풀이 기록 보기</Link></p>
-      {error && <p className="save-error" role="alert">{error} <button type="button" onClick={refresh}>다시 불러오기</button></p>}
-      {isLoading && !error && <p role="status">풀이 기록을 확인하고 있습니다.</p>}
-      {completedLevel?.language === selected && !currentQuestion && <div className="notice-panel" role="status">{selected} {completedLevel.level} 난이도를 모두 풀었습니다. 다른 난이도를 선택하거나 풀이 기록에서 해설을 확인해주세요.</div>}
-      {ready && !isLoading && !error && (currentQuestion ? (
-        selected === 'SQL'
-          ? <SqlPracticePanel key={currentQuestion.id} question={currentQuestion} onClose={() => setActiveQuestion(null)} onNext={() => openRandomQuestion(currentQuestion.difficulty, currentQuestion.id)} />
-          : <CodePracticePanel key={currentQuestion.id} question={currentQuestion} onClose={() => setActiveQuestion(null)} onNext={() => openRandomQuestion(currentQuestion.difficulty, currentQuestion.id)} />
-      ) : (
-        <section className="code-level-section" aria-label="난이도 선택">
-          <div className="code-level-grid">{Object.entries(levelDescriptions[selected]).map(([level, description]) => <button type="button" className={`code-level-card ${level === '상' ? 'hard' : level === '중' ? 'medium' : 'easy'}`} key={level} onClick={() => openRandomQuestion(level)}><strong>{level} 난이도</strong><span>{description}</span><span className="code-level-action">문제 풀기 <ArrowRight size={17} /></span></button>)}</div>
-        </section>
-      ))}
+      <PracticeSession error={error} isFetching={isFetching} loading={isLoading} refresh={refresh}>
+        {completedLevel?.language === selected && !currentQuestion && <div className="notice-panel" role="status">{selected} {completedLevel.level} 난이도를 모두 풀었습니다. 다른 난이도를 선택하거나 풀이 기록에서 해설을 확인해주세요.</div>}
+        {ready && (currentQuestion ? (
+          selected === 'SQL'
+            ? <SqlPracticePanel key={currentQuestion.id} question={currentQuestion} onClose={() => setActiveQuestion(null)} onNext={() => openRandomQuestion(currentQuestion.difficulty, currentQuestion.id)} />
+            : <CodePracticePanel key={currentQuestion.id} question={currentQuestion} onClose={() => setActiveQuestion(null)} onNext={() => openRandomQuestion(currentQuestion.difficulty, currentQuestion.id)} />
+        ) : (
+          <section className="code-level-section" aria-label="난이도 선택">
+            <div className="code-level-grid">{Object.entries(levelDescriptions[selected]).map(([level, description]) => <button type="button" className={`code-level-card ${level === '상' ? 'hard' : level === '중' ? 'medium' : 'easy'}`} key={level} onClick={() => openRandomQuestion(level)}><strong>{level} 난이도</strong><span>{description}</span><span className="code-level-action">문제 풀기 <ArrowRight size={17} /></span></button>)}</div>
+          </section>
+        ))}
+      </PracticeSession>
     </div>
   );
 }
