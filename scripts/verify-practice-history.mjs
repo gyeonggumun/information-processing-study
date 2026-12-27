@@ -70,10 +70,46 @@ for (const duplicate of [false, true]) {
   let lookup = false;
   const filters = [];
   const saved = record('stable-uuid');
-  const mock = { from: () => ({ insert() { return this; }, select() { return this; }, eq(column, value) { lookup = true; filters.push([column, value]); return this; }, single: async () => duplicate && !lookup ? { error: { code: '23505' } } : { data: saved } }) };
+  let response = saved;
+  const mock = { from: () => ({ insert() { return this; }, select() { return this; }, eq(column, value) { lookup = true; filters.push([column, value]); return this; }, single: async () => duplicate && !lookup ? { error: { code: '23505' } } : { data: response } }) };
   assert.equal((await savePracticeAttempt(mock, saved)).id, saved.id);
   if (duplicate) assert.deepEqual(filters, [['user_id', 'owner'], ['id', 'stable-uuid']]);
+  for (const patch of [{ id: 'other' }, { question_id: 'other' }, { practice_type: 'SQL' }, { user_id: 'other' }, { is_correct: false }, { created_at: null }]) {
+    lookup = false;
+    response = { ...saved, ...patch };
+    await assert.rejects(savePracticeAttempt(mock, saved), /일치하지/);
+  }
 }
 await assert.rejects(savePracticeAttempt({ from: () => ({ insert() { return this; }, select() { return this; }, single: async () => ({ error: Error('save failed') }) }) }, record('failure')), /save failed/);
 
-console.log('PASS: 비중복 출제, 최신 풀이 요약, 첫 제출 통계와 유형별 집계, 계정별 조회, 저장 오류·동일 UUID 재시도');
+// 같은 계정만 저장을 기다리고, 응답이 유실되어도 서버 기록을 확인한다.
+for (const lost of [false, true]) {
+  const { promise, resolve } = Promise.withResolvers();
+  const saved = record('delayed');
+  const reads = [];
+  let rows = [];
+  const mock = { from: () => ({
+    insert() { return this; }, select() { return this; }, single: () => promise,
+    eq(column, value) { this.owner = value; return this; }, order() { return this; }, range() { return this; },
+    async abortSignal() { reads.push(this.owner); return { data: rows }; },
+  }) };
+  const saving = savePracticeAttempt(mock, saved);
+  const loading = loadPracticeAttempts(mock, 'owner');
+  const controller = new AbortController();
+  const cancelled = loadPracticeAttempts(mock, 'owner', controller.signal);
+  controller.abort();
+  assert.deepEqual(await loadPracticeAttempts(mock, 'other'), []);
+  assert.deepEqual(reads, ['other']);
+  rows = [saved];
+  resolve(lost ? { error: Error('offline') } : { data: saved });
+  if (lost) await assert.rejects(saving, /offline/);
+  else assert.deepEqual(await saving, saved);
+  await assert.rejects(cancelled, { name: 'AbortError' });
+  assert.deepEqual(await loading, [saved]);
+  assert.deepEqual(reads, ['other', 'owner']);
+  for (rows of [null, [null], [{ ...saved, user_id: 'other' }]]) {
+    await assert.rejects(loadPracticeAttempts(mock, 'owner'), /확인할 수 없습니다/);
+  }
+}
+
+console.log('PASS: 비중복 출제, 최신 풀이 요약, 첫 제출 통계와 유형별 집계, 계정별 저장 대기, 응답 검증·동일 UUID 재시도');
