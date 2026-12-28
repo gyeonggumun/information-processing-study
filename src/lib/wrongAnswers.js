@@ -42,7 +42,7 @@ export function summarizeWrongAnswers(attempts, questionMap) {
 
   const pending = [...latest.entries()]
     .filter(([key, attempt]) => !attempt.is_correct && questionMap.has(key))
-    .map(([key, attempt]) => ({ key, type: attempt.practice_type, category: getPracticeType(attempt), question: questionMap.get(key) }));
+    .map(([key, attempt]) => ({ key, attemptId: attempt.id, type: attempt.practice_type, category: getPracticeType(attempt), question: questionMap.get(key) }));
   const resolvedCount = [...everWrong].filter((key) => latest.get(key)?.is_correct).length;
   const unavailableCount = [...latest.entries()].filter(([key, attempt]) => !attempt.is_correct && !questionMap.has(key)).length;
 
