@@ -19,7 +19,7 @@ const { output } = await build({
     load(id) {
       if (id === '\0styles') return '';
       if (id === mock) return `
-        export const useAuth = () => ({ user: { id: 'fixture' }, practiceSessionKey: window.owner ?? 'fixture:session', appRole: 'pro', isLoading: false });
+        export const useAuth = () => ({ user: { id: 'fixture' }, practiceSessionKey: window.owner ?? 'fixture:session', appRole: window.role ?? 'pro', isLoading: false });
         window.records ??= [];
         window.writes = [];
         export const supabase = { from: () => ({
@@ -42,6 +42,7 @@ const { output } = await build({
         import ExamsPage from '../src/pages/ExamsPage.jsx';
         import CodePage from '../src/pages/CodePage.jsx';
         import RestoredExamsPage from '../src/pages/RestoredExamsPage.jsx';
+        import WrongAnswersPage from '../src/pages/WrongAnswersPage.jsx';
         function App() {
           window.visit = useNavigate();
           return <Routes>
@@ -49,6 +50,7 @@ const { output } = await build({
             <Route path="/code/:language" element={<CodePage />} />
             <Route path="/restored" element={<RestoredExamsPage key="restored" />} />
             <Route path="/similar" element={<RestoredExamsPage key="similar" similar />} />
+            <Route path="/wrong-answers" element={<WrongAnswersPage />} />
           </Routes>;
         }
         createRoot(document.body).render(<BrowserRouter><App /></BrowserRouter>);
@@ -148,6 +150,75 @@ try {
     assert.deepEqual(writes.at(-1), writes.at(-2));
     console.log('PASS', path, '답안 유지 및 응답 유실 후 같은 제출 번호로 한 번만 기록');
   }
+
+  const wrong = await page.evaluate(() => window.records);
+  const filter = page.locator('.wrong-list select');
+  const row = page.locator('.wrong-question-row');
+  const reviewInput = page.locator('.written-answer-box :is(input, textarea)');
+  async function reloadReview(records = wrong, role = 'pro', failRead = false) {
+    await page.reload();
+    await page.evaluate(values => Object.assign(window, values), { records, role, failRead });
+    await mount();
+    if (!failRead) await filter.waitFor();
+  }
+  await page.evaluate(() => { window.visit('/wrong-answers'); });
+  for (const type of ['exam', 'C', 'Java', 'Python', 'SQL', 'restored', 'similar']) {
+    await filter.selectOption(type);
+    await row.click();
+    const answer = type === 'exam' ? '복습' : '복습\n  두 번째 줄';
+    await reviewInput.fill(answer);
+    const saved = await draft();
+    await reloadReview(wrong, 'pro', type === 'C');
+    if (type === 'C') {
+      await reload.waitFor();
+      assert.deepEqual(await draft(), saved);
+      await page.evaluate(() => { window.failRead = false; });
+      await reload.click();
+    }
+    await page.getByText('작성 중이던 답안을 불러왔습니다.').waitFor();
+    assert.equal(await filter.inputValue(), type);
+    assert.equal(await reviewInput.inputValue(), answer);
+    assert.equal(await page.locator('.wrong-question-row.active').count(), 1);
+    assert.equal(await page.evaluate(() => window.writes.length), 0);
+    await page.locator('.code-practice-top button').click();
+    assert.equal(await draft(), null);
+  }
+  console.log('PASS 오답 7개 유형의 답안·필터 복원, 조회 재시도, 목록 복귀 시 폐기');
+
+  for (const reason of ['correct', 'new-wrong', 'removed', 'role']) {
+    await reloadReview();
+    await filter.selectOption('restored');
+    await row.click();
+    await reviewInput.fill('이전 오답');
+    const { review } = await draft();
+    const previous = wrong.find(r => r.id === review.attemptId);
+    const newer = { ...previous, id: 'new', created_at: '2099-01-01T00:00:00Z', is_correct: reason === 'correct' };
+    if (reason === 'role') await reloadReview(wrong, 'user');
+    else if (reason === 'removed') await reloadReview(wrong.filter(r => r !== previous));
+    else await reloadReview([newer, ...wrong]);
+    await page.waitForFunction(() => !sessionStorage.getItem('study:practice-draft:v1'));
+    assert.equal(await reviewInput.count(), 0);
+  }
+  console.log('PASS 다른 탭의 정답·새 오답, 기록 삭제, 등급 변경 시 이전 답안 복원 차단');
+
+  await filter.selectOption('Java');
+  await row.click();
+  await reviewInput.fill('교체할 답안');
+  await filter.selectOption('SQL');
+  await row.click();
+  assert.equal(await draft(), null);
+  await reviewInput.fill('저장할 답안');
+  await filter.selectOption('all');
+  await reloadReview();
+  await page.getByText('작성 중이던 답안을 불러왔습니다.').waitFor();
+  assert.equal(await filter.inputValue(), 'all');
+  await page.locator('button[type=submit]').click();
+  await retry.waitFor();
+  assert.ok(await draft());
+  await retry.click();
+  await retry.waitFor({ state: 'hidden' });
+  assert.equal(await draft(), null);
+  console.log('PASS 오답 교체 시 이전 답안 폐기, 저장 실패 시 유지 및 재시도 성공 시 삭제');
 
   await page.evaluate(() => {
     Object.defineProperty(window, 'sessionStorage', { get() { throw Error('storage unavailable'); } });

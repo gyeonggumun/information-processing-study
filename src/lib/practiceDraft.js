@@ -29,6 +29,7 @@ export function createPracticeDraft(owner, entry, scope) {
 
   return {
     discard,
+    read: current,
     restore(unseen) {
       const draft = current();
       if (!draft) return null;
@@ -40,11 +41,11 @@ export function createPracticeDraft(owner, entry, scope) {
       const draft = current();
       return draft?.questionId === questionId ? draft.answer : '';
     },
-    write(questionId, answer) {
+    write(questionId, answer, review) {
       if (!owner) return;
       if (!answer.trim()) return discard(questionId);
       try {
-        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ owner, entry, scope, questionId, answer }));
+        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ owner, entry, scope, questionId, answer, review }));
       } catch {
         discard(questionId);
       }
