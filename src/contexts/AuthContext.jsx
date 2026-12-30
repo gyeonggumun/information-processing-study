@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { supabase } from '../lib/supabase';
 import { createIdleSessionStore, getIdleSessionId } from '../lib/idleSession';
 import { clearOtherSessionDraft } from '../lib/practiceDraft';
+import { clearOtherHistoryView } from '../lib/practiceHistoryView';
 import { createSingleSessionStore } from '../lib/singleSession';
 import { normalizeAppRole } from '../lib/appRoles';
 import { consumeAuthHint, setAuthHint } from '../lib/authNavigation';
@@ -76,7 +77,9 @@ export function AuthProvider({ children }) {
   const idleSessionId = session ? getIdleSessionId(session) : null;
   const sessionKey = sessionUserId ? `${sessionUserId}:${idleSessionId}` : null;
   useEffect(() => {
-    if (!isAuthLoading) clearOtherSessionDraft(sessionKey);
+    if (isAuthLoading) return;
+    clearOtherSessionDraft(sessionKey);
+    clearOtherHistoryView(sessionKey);
   }, [isAuthLoading, sessionKey]);
   const activeSession = useRef(sessionKey);
   activeSession.current = sessionKey;
