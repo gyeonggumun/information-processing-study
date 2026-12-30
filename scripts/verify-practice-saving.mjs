@@ -43,6 +43,9 @@ const { output } = await build({
         import CodePage from '../src/pages/CodePage.jsx';
         import RestoredExamsPage from '../src/pages/RestoredExamsPage.jsx';
         import WrongAnswersPage from '../src/pages/WrongAnswersPage.jsx';
+        import PracticeHistoryPage from '../src/pages/PracticeHistoryPage.jsx';
+        import { codeQuestions } from '../src/data/studyData';
+        window.cIds = codeQuestions.C.slice(0, 42).map(q => q.id);
         function App() {
           window.visit = useNavigate();
           return <Routes>
@@ -51,6 +54,7 @@ const { output } = await build({
             <Route path="/restored" element={<RestoredExamsPage key="restored" />} />
             <Route path="/similar" element={<RestoredExamsPage key="similar" similar />} />
             <Route path="/wrong-answers" element={<WrongAnswersPage />} />
+            <Route path="/practice-history" element={<PracticeHistoryPage />} />
           </Routes>;
         }
         createRoot(document.body).render(<BrowserRouter><App /></BrowserRouter>);
@@ -219,6 +223,84 @@ try {
   await retry.waitFor({ state: 'hidden' });
   assert.equal(await draft(), null);
   console.log('PASS 오답 교체 시 이전 답안 폐기, 저장 실패 시 유지 및 재시도 성공 시 삭제');
+
+  await page.evaluate(() => { window.visit('/practice-history'); });
+  const types = page.locator('.practice-history-filters select').first();
+  const results = page.locator('.practice-history-filters select').last();
+  const search = page.getByRole('searchbox');
+  const close = page.getByRole('button', { name: '풀이 기록 목록으로' });
+  const historyRows = page.locator('.practice-history-row');
+  async function reloadHistory(records, options = {}) {
+    await page.reload();
+    await page.evaluate(values => Object.assign(window, values), { records, ...options });
+    await mount();
+    if (!options.failRead) await types.waitFor();
+  }
+  await types.waitFor();
+  await reloadHistory(wrong);
+  for (const type of ['exam', 'C', 'Java', 'Python', 'SQL', 'restored', 'similar']) {
+    await types.selectOption(type);
+    await historyRows.click();
+    await close.waitFor();
+    const before = await page.locator('.code-practice-top').innerText();
+    await reloadHistory(wrong, { failRead: type === 'SQL' });
+    if (type === 'SQL') {
+      await reload.waitFor();
+      await page.evaluate(() => { window.failRead = false; });
+      await reload.click();
+    }
+    await close.waitFor();
+    assert.equal(await types.inputValue(), type);
+    assert.equal(await page.locator('.code-practice-top').innerText(), before);
+    assert.equal(await page.evaluate(() => window.writes.length), 0);
+    await close.click();
+    await page.locator('.practice-history-row:focus').waitFor();
+  }
+  console.log('PASS 풀이 기록 7개 유형의 해설 복원, 조회 재시도와 목록 초점 복귀, 추가 제출 없음');
+
+  const many = (await page.evaluate(() => window.cIds)).map((question_id, i) => ({
+    id: 'history-' + i, user_id: 'fixture', practice_type: 'C', question_id, is_correct: true,
+    created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, 59 - i)).toISOString(),
+  }));
+  await reloadHistory(many.slice(1));
+  await types.selectOption('C');
+  await results.selectOption('correct');
+  await search.fill('코드');
+  const pagination = page.locator('.admin-pagination');
+  await pagination.getByText('다음').click();
+  await historyRows.last().click();
+  await close.waitFor();
+  await reloadHistory(many);
+  await close.waitFor();
+  assert.equal(await search.inputValue(), '코드');
+  assert.equal(await results.inputValue(), 'correct');
+  assert.equal(await pagination.locator('span').innerText(), '3 / 3');
+  assert.ok(await historyRows.first().evaluate(el => el.classList.contains('active')));
+  await close.click();
+  await reloadHistory(many);
+  assert.equal(await close.count(), 0);
+  assert.equal(await pagination.locator('span').innerText(), '3 / 3');
+  await historyRows.first().click();
+  await close.waitFor();
+  await reloadHistory(many.slice(0, 10));
+  assert.equal(await close.count(), 0);
+  assert.equal(await historyRows.count(), 10);
+  console.log('PASS 필터·검색어·페이지 복원, 새 기록으로 밀린 문제 추적과 삭제 후 페이지 보정');
+
+  await page.evaluate(() => { window.visit('/practice-history'); });
+  await reloadHistory(wrong);
+  for (const reason of ['new-attempt', 'role', 'owner']) {
+    await types.selectOption('restored');
+    await historyRows.click();
+    await close.waitFor();
+    if (reason === 'new-attempt') await reloadHistory(wrong.map(r => ({ ...r, id: r.id + '-new' })));
+    if (reason === 'role') await reloadHistory(wrong, { role: 'user' });
+    if (reason === 'owner') await reloadHistory(wrong, { owner: 'fixture:other-session' });
+    assert.equal(await close.count(), 0);
+    if (reason !== 'new-attempt') assert.equal(await types.inputValue(), 'all');
+    await reloadHistory(wrong);
+  }
+  console.log('PASS 최신 풀이 변경, 권한 회수, 로그인 세션 전환 시 이전 해설 열람 차단');
 
   await page.evaluate(() => {
     Object.defineProperty(window, 'sessionStorage', { get() { throw Error('storage unavailable'); } });
