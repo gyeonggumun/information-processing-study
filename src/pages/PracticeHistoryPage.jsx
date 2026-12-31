@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, History } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { readHistoryView, saveHistoryView } from '../lib/practiceHistoryView';
 import { codeQuestions, practiceQuestions, previousQuestions } from '../data/studyData';
@@ -31,17 +31,21 @@ function historyTitle(type, question) {
 
 export default function PracticeHistoryPage() {
   const { practiceSessionKey } = useAuth();
-  const { key } = useLocation();
-  return <HistoryView key={`${practiceSessionKey}:${key}`} owner={practiceSessionKey} entry={key} />;
+  const location = useLocation();
+  const listKey = location.state?.practiceHistoryListKey;
+  const entry = listKey ?? location.key;
+  return <HistoryView key={`${practiceSessionKey}:${entry}`} owner={practiceSessionKey} entry={entry} showExplanation={Boolean(listKey)} />;
 }
 
-function HistoryView({ owner, entry }) {
+function HistoryView({ owner, entry, showExplanation }) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [view, setView] = useState(() => readHistoryView(owner, entry));
   const { type = 'all', result = 'all', search = '', page = 0, active = null } = view;
   const activeKey = active?.key;
   const { attempts, isLoading, isFetching, error, refresh, labels, reviewKey } = useReviewRecords(activeKey);
   const activeRow = useRef(null);
-  const returnToRow = useRef(null);
+  const wasOpen = useRef(false);
 
   const entries = useMemo(() => summarizePracticeHistory(attempts), [attempts]);
   const allowed = entries.filter(({ attempt }) => labels[getPracticeType(attempt)]);
@@ -54,7 +58,7 @@ function HistoryView({ owner, entry }) {
     ? visible.findIndex(item => item.key === reviewKey && item.attempt.id === active.id) : -1;
   const activeEntry = visible[activeIndex];
   const currentPage = activeEntry ? Math.floor(activeIndex / PAGE_SIZE) : Math.min(page, totalPages - 1);
-  const question = questionMap.get(activeEntry?.key);
+  const question = showExplanation ? questionMap.get(activeEntry?.key) : null;
 
   useEffect(() => {
     if (isLoading || error) return;
@@ -63,17 +67,28 @@ function HistoryView({ owner, entry }) {
     saveHistoryView(owner, entry, next);
   }, [owner, entry, isLoading, error, selected, type, result, search, page, currentPage, active, activeEntry]);
 
-  const updateList = (changes) => setView({ ...view, active: null, page: 0, ...changes });
-  const closeExplanation = () => {
-    returnToRow.current = activeRow.current;
-    updateList({ page: currentPage });
+  // 목록과 해설은 같은 필터·페이지를 공유한다. 이동 기록에는 목록 키만 남긴다.
+  const openExplanation = (key, id) => {
+    setView({ ...view, active: { key, id } });
+    if (!showExplanation) {
+      navigate(`${location.pathname}${location.search}${location.hash}`, {
+        state: { ...location.state, practiceHistoryListKey: entry },
+        preventScrollReset: true,
+      });
+    }
+  };
+  const closeExplanation = () => navigate(-1);
+  const updateList = (changes) => {
+    setView({ ...view, active: null, page: 0, ...changes });
+    if (showExplanation) closeExplanation();
   };
   useLayoutEffect(() => {
-    if (!returnToRow.current) return;
-    returnToRow.current.focus({ preventScroll: true });
-    returnToRow.current.scrollIntoView({ block: 'center', behavior: 'instant' });
-    returnToRow.current = null;
-  }, [activeKey]);
+    if (wasOpen.current && !showExplanation && activeRow.current) {
+      activeRow.current.focus({ preventScroll: true });
+      activeRow.current.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+    wasOpen.current = showExplanation;
+  }, [showExplanation]);
   const panelProps = { question, reviewAttempt: activeEntry?.attempt, onClose: closeExplanation, closeLabel: '풀이 기록 목록으로' };
 
   return <div className="subpage">
@@ -91,7 +106,7 @@ function HistoryView({ owner, entry }) {
       </div>
       <div className="wrong-question-list">{visible.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map(({ key, attempt, count }) => {
         const item = questionMap.get(key);
-        return <button type="button" className={`wrong-question-row practice-history-row${activeEntry?.key === key ? ' active' : ''}`} key={key} ref={activeEntry?.key === key ? activeRow : null} disabled={!item} onClick={() => setView({ ...view, active: { key, id: attempt.id } })}>
+        return <button type="button" className={`wrong-question-row practice-history-row${showExplanation && activeEntry?.key === key ? ' active' : ''}`} key={key} ref={activeEntry?.key === key ? activeRow : null} disabled={!item} onClick={() => openExplanation(key, attempt.id)}>
           <span className="tag">{labels[getPracticeType(attempt)]}{item?.difficulty ? ` · ${item.difficulty}` : ''}</span>
           <span className="wrong-question-title"><strong>{historyTitle(attempt.practice_type, item)}</strong><small>{new Date(attempt.created_at).toLocaleString('ko-KR')} · {count}회 풀이</small></span>
           <span className={`practice-history-result ${attempt.is_correct ? 'correct' : 'wrong'}`}>{attempt.is_correct ? '정답' : '오답'}</span><span className="wrong-question-action">풀이 보기 <ArrowRight size={15} /></span>
