@@ -3,9 +3,10 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { createPracticeDraft } from '../lib/practiceDraft';
 
-export function usePracticeDraft(scope) {
+export function usePracticeDraft(scope, listKey) {
   const { practiceSessionKey } = useAuth();
-  const { key } = useLocation();
+  const location = useLocation();
+  const key = listKey ?? location.key;
   return useMemo(() => createPracticeDraft(practiceSessionKey, key, scope), [practiceSessionKey, key, scope]);
 }
 
