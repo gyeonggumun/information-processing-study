@@ -166,6 +166,7 @@ try {
     if (!failRead) await filter.waitFor();
   }
   await page.evaluate(() => { window.visit('/wrong-answers'); });
+  await page.setViewportSize({ width: 390, height: 844 });
   for (const type of ['exam', 'C', 'Java', 'Python', 'SQL', 'restored', 'similar']) {
     await filter.selectOption(type);
     await row.click();
@@ -184,10 +185,24 @@ try {
     assert.equal(await reviewInput.inputValue(), answer);
     assert.equal(await page.locator('.wrong-question-row.active').count(), 1);
     assert.equal(await page.evaluate(() => window.writes.length), 0);
+    await page.goBack();
+    await page.locator('.wrong-question-row:focus').waitFor();
+    await reviewInput.waitFor({ state: 'hidden' });
+    assert.equal(await filter.inputValue(), type);
+    assert.deepEqual(await draft(), saved);
+    if (type === 'SQL') {
+      await reloadReview();
+      await page.waitForFunction(() => document.querySelector('.wrong-list select')?.value === 'SQL');
+      assert.ok(await reviewInput.isHidden());
+    }
+    await page.goForward();
+    await reviewInput.waitFor();
+    assert.equal(await reviewInput.inputValue(), answer);
     await page.locator('.code-practice-top button').click();
+    await page.locator('.wrong-question-row:focus').waitFor();
     assert.equal(await draft(), null);
   }
-  console.log('PASS 오답 7개 유형의 답안·필터 복원, 조회 재시도, 목록 복귀 시 폐기');
+  console.log('PASS 오답 7개 유형의 뒤로가기·앞으로가기, 답안·필터 복원과 목록 버튼으로 닫을 때 폐기');
 
   for (const reason of ['correct', 'new-wrong', 'removed', 'role']) {
     await reloadReview();
@@ -212,6 +227,13 @@ try {
   await row.click();
   assert.equal(await draft(), null);
   await reviewInput.fill('저장할 답안');
+  await page.goBack();
+  await page.locator('.wrong-question-row:focus').waitFor();
+  assert.equal(await filter.inputValue(), 'SQL');
+  await reviewInput.waitFor({ state: 'hidden' });
+  await page.goForward();
+  await reviewInput.waitFor();
+  assert.equal(await reviewInput.inputValue(), '저장할 답안');
   await filter.selectOption('all');
   await reloadReview();
   await page.getByText('작성 중이던 답안을 불러왔습니다.').waitFor();
@@ -219,10 +241,45 @@ try {
   await page.locator('button[type=submit]').click();
   await retry.waitFor();
   assert.ok(await draft());
+  await page.goBack();
+  await retry.waitFor({ state: 'hidden' });
+  await page.goForward();
+  await retry.waitFor();
   await retry.click();
   await retry.waitFor({ state: 'hidden' });
   assert.equal(await draft(), null);
+  assert.ok(await page.evaluate(() => writes.length === 2 && writes[0].id === writes[1].id));
+  await page.goBack();
+  await page.locator('.wrong-question-row:focus').waitFor();
+  await page.goForward();
+  await page.waitForFunction(() => history.state.usr?.wrongReview);
+  assert.ok(await reviewInput.isHidden());
+  assert.equal(await page.evaluate(() => writes.length), 2);
   console.log('PASS 오답 교체 시 이전 답안 폐기, 저장 실패 시 유지 및 재시도 성공 시 삭제');
+
+  await page.goBack();
+  await page.locator('.wrong-summary:focus').waitFor();
+  await filter.selectOption('restored');
+  await row.click();
+  await reviewInput.fill('자기채점 답안');
+  await page.locator('button[type=submit]').click();
+  await page.getByRole('button', { name: '정답으로 기록' }).click();
+  await retry.click();
+  await page.getByText(/정답으로 기록했습니다/).waitFor();
+  assert.equal(await row.count(), 0);
+  await page.goBack();
+  await page.locator('.wrong-summary:focus').waitFor();
+  assert.equal(await filter.inputValue(), 'restored');
+  await page.goForward();
+  await page.waitForFunction(() => history.state.usr?.wrongReview);
+  assert.equal(await reviewInput.count(), 0);
+  assert.equal(await page.evaluate(() => records.length), wrong.length + 2);
+  await page.goBack();
+  await page.locator('.wrong-summary:focus').waitFor();
+  await page.goBack();
+  await page.waitForFunction(() => !location.pathname.includes('wrong-answers'));
+  assert.equal(new URL(page.url()).pathname, '/similar');
+  console.log('PASS 복습 정답 처리 후 요약으로 초점 복귀, 완료 문제 중복 제출 방지와 이전 화면 이동');
 
   await page.evaluate(() => { window.visit('/practice-history'); });
   const types = page.locator('.practice-history-filters select').first();
